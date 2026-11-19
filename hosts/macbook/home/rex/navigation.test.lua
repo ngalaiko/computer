@@ -44,6 +44,8 @@ for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) d
   process = nil
   queued = {}
   assert(navigate(context) == false and #queued == 0)
+  local tab_action = (key == "h" or key == "k") and "previous" or "next"
+  assert(bindings["ctrl+shift+" .. key] == "client.tab." .. tab_action)
   assert(bindings["ctrl+alt+" .. key] == "pane.focus")
 end
 print("Rex navigation tests passed")

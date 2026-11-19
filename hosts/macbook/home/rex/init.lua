@@ -39,6 +39,8 @@ for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) d
 end
 
 -- tabs
+rex.bind("ctrl+shift+k", "client.tab.previous")
+rex.bind("ctrl+shift+j", "client.tab.next")
 rex.bind("cmd+t", "client.tab.new")
 rex.bind("cmd+w", "pane.close")
 rex.bind("ctrl+shift+l", "client.tab.next")
