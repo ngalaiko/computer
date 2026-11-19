@@ -19,7 +19,7 @@
         key = "~/.ssh/id_ed25519.pub";
       };
 
-      git.sign-on-push = true;
+      revsets.git-sign-on-push = "~signed() & mine()";
 
       # never push wip commits (jj refuses, and refuses their descendants)
       git.private-commits = "wip()";
