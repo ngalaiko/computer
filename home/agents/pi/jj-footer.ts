@@ -104,14 +104,17 @@ export default function (pi: ExtensionAPI) {
           const model = ctx.model
             ? `(${ctx.model.provider}) ${ctx.model.id}`
             : "no model";
+          const statuses = new Map(footerData.getExtensionStatuses());
+          const quota = statuses.get("quota");
+          statuses.delete("quota");
           const modelInfo = truncateToWidth(
-            `${model} · ${pi.getThinkingLevel()}`,
+            [quota, model, pi.getThinkingLevel()].filter(Boolean).join(" · "),
             Math.max(0, width - visibleWidth(context) - 3),
           );
           const right = modelInfo ? `${modelInfo} · ${context}` : context;
-          const statuses = [...footerData.getExtensionStatuses().values()];
+          const location = `${cwd}${label ? ` ${label}` : ""}`;
           const left = truncateToWidth(
-            [`${cwd}${label ? ` ${label}` : ""}`, ...statuses].join(" · "),
+            [location, ...statuses.values()].join(" · "),
             Math.max(0, width - visibleWidth(right) - 1),
           );
           const gap = " ".repeat(

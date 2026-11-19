@@ -1,0 +1,23 @@
+--- a/src/auth/claude-code-auth.js
++++ b/src/auth/claude-code-auth.js
+@@ -462,7 +462,7 @@ export function loadClaudeCodeCredential(options = {}) {
+   let lastError = null;
+   let recoveredLock = null;
+   for (const path of paths) {
+-    if (options.recoverStaleLock !== false) {
++    if (options.recoverStaleLock === true) {
+       const recovery = recoverStaleClaudeLock(dirname(path), { now: options.now, staleMs: options.staleMs });
+       if (recovery.recovered) recoveredLock = recovery;
+     }
+@@ -477,6 +477,11 @@ export function loadClaudeCodeCredential(options = {}) {
+     if (!credential) {
+       return { ok: false, credential: null, error: `no Claude Code access token in ${path}; run \`claude\` once to sign in`, paths, recoveredLock };
+     }
++    // A stale on-disk token can coexist with the active macOS login.
++    if (useKeychain && credential.expiresAtMs !== null && credential.expiresAtMs <= (options.now ?? Date.now())) {
++      lastError = "Claude Code token expired; run `claude` to sign in again";
++      continue;
++    }
+     return { ok: true, paths, recoveredLock, credential };
+   }
+ 

@@ -33,6 +33,7 @@ in
     ".pi/agent/AGENTS.md".text = builtins.readFile ./AGENTS.md + builtins.readFile ./pi/AGENTS.md;
     ".pi/agent/themes/zenwritten.json".source = ./pi/themes/zenwritten.json;
     ".pi/agent/extensions/jj-footer.ts".source = ./pi/jj-footer.ts;
+    ".pi/agent/extensions/quota.ts".source = import ./pi/quota { inherit pkgs; };
     ".pi/agent/mcp.json".text = builtins.toJSON { inherit (config.agents.pi) mcpServers; };
     ".pi/agent/skills/development".source = ./pi/skills/development;
     ".pi/agent/skills/playbook".source = ./pi/skills/playbook;

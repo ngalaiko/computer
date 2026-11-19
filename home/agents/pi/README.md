@@ -1,7 +1,14 @@
 # Pi
 
-Home Manager installs the theme, default settings, MCP configuration and skills.
+Home Manager installs the theme, default settings, MCP configuration, footer and skills.
 Apply Home Manager and restart Pi after changing this configuration.
+
+The footer shows quota pace with Nerd Font icons: sparkle for Claude, terminal for Codex.
+For example, `5h+` means ahead of pace; `7d−` means behind.
+On-pace and unavailable windows are omitted. It refreshes every two minutes.
+`/usage` refreshes and shows percentages, pace deltas, and reset times.
+`12pp ahead` means the percentage used is 12 points higher than the percentage elapsed.
+It uses existing Claude Code and Pi/Codex logins. macOS may prompt for Keychain access.
 
 - [`/skill:playbook`](skills/playbook/SKILL.md) is explicit-only. It adopts the current Rex tab for one task, uses JJ workspaces, and runs review, publication and cleanup through the native CLIs.
 - [Development](skills/development/SKILL.md) puts long-running task processes in minimized floating Rex panes. Review views open in splits.
