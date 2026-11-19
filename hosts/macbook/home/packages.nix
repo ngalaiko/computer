@@ -10,6 +10,8 @@
     qmk
     # amp releases often; unstable for a fresher build (cf. claude-code).
     pkgs.unstable.amp-cli
+    pkgs.unstable.agent-browser
+    pkgs.unstable.pi-coding-agent
   ];
 
   programs.claude-code = {

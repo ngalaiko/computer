@@ -65,11 +65,9 @@ in
     ];
 
     brews = [
-      "agent-browser"
       "ahkohd/oyo/oy"
       "mole"
       "openssl@3"
-      "pi-coding-agent" # pi.dev agent CLI; homebrew-core, no nixpkgs equivalent
       "podman" # nixpkgs podman lacks the machine/vm helpers on darwin
     ];
 
