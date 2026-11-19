@@ -15,4 +15,6 @@ Use only for an explicitly activated `/skill:playbook` task or its verified cont
 5. **Confirm and publish.** [Show the exact revision, destination and PR text, then wait for confirmation](github-pr.md#publish). Push one bookmark with JJ; create or update the PR with `gh` and verify its head. The operator owns merge.
 6. **Verify merge and clean up.** [Verify what landed and remove only redundant task resources](github-pr.md#after-merge). An open PR or partial cleanup is not completion.
 
+**Keep the Rex tab name current.** After claiming the tab, name it `<short task name> — <current phase>`. Update it at each phase change, including pauses, resumes, waits for the operator (e.g. `Awaiting review`, `Awaiting merge`), and verified completion. Use `rex window rename -s "$REX_SESSION" "$tab_id" "$title"` with the adopted tab's verified full window ID, then confirm the label with `rex window ls -s "$REX_SESSION" --json`. Leave the session name and focus unchanged.
+
 Throughout: [use Rex](workspace.md#rex-panes) for task services and anything the operator should look at. Keep evidence, decisions and progress in one task note. On an explicit pause or continue request, follow [Pause and resume](workspace.md#pause-and-resume).
