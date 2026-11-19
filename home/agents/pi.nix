@@ -8,7 +8,7 @@ let
   settings = pkgs.writeText "pi-settings.json" (
     builtins.toJSON {
       defaultProvider = "openai-codex";
-      defaultModel = "gpt-6.1-sol";
+      defaultModel = "gpt-6.2-sol";
       defaultThinkingLevel = "medium";
       theme = "zenwritten";
       quietStartup = true;
@@ -17,7 +17,7 @@ let
       collapseChangelog = true;
       packages = [
         "npm:pi-web-access@0.44.0"
-        "npm:claude-code-pi@1.2.1"
+        "git:github.com/earendil-works/pi-claude-code@d5b5e04c314d3452d357174d16d10dda34daa2d2"
       ];
     }
   );
