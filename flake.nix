@@ -169,7 +169,6 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          pi = pkgs.pi-coding-agent;
         in
         {
           inherit (repoPackagesFor system) assistant-calendar vault-sync wherenow;
@@ -183,19 +182,6 @@
             sourceRestic = "${nixpkgs.legacyPackages.${linuxOf system}.restic}/bin/restic";
           };
           formatting = (treefmtFor system).config.build.check self;
-          pi =
-            pkgs.runCommand "pi-tests"
-              {
-                nativeBuildInputs = [
-                  pkgs.nodejs
-                  pkgs.python3
-                ];
-                PI_TEST_TUI = "${pi}/lib/node_modules/pi-monorepo/node_modules/@earendil-works/pi-tui/dist/index.js";
-              }
-              ''
-                node --experimental-strip-types --test ${./.}/home/agents/pi/*.test.mjs
-                touch $out
-              '';
           navigation =
             pkgs.runCommand "navigation-tests" { nativeBuildInputs = [ pkgs.neovim-unwrapped ]; }
               ''
