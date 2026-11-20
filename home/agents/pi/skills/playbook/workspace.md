@@ -17,7 +17,9 @@ Wait for writers to exit or be verified idle with no queued work. Review each co
 
 For each slice, run relevant existing checks and inspect the actual result. For bugs, reproduce before fixing and show the regression check failing then passing. Simplify the combined diff without changing intent. Review requirements, correctness, affected callers and test gaps; use a fresh read-only reviewer when available and state when review was self-review. For consequential changes, exercise the real affected path and verify failure or rollback behavior where applicable. Missing acceptance evidence is not a pass. Recheck fixes; after two failed approaches at the same gate, test the premise they share before a third. If a third review round still finds verified defects, stop and present the remaining issue and an alternative.
 
-Keep one logical change per tested commit. Advance the task bookmark only to a verified, described tip; pending edits stay at `@`. Once published, preserve the remote history and add atomic follow-ups instead of rewriting it. Before human review, verify the complete base-to-bookmark diff, commit order and absence of conflicts; record full base and tip IDs, checks and results. Leave an empty undescribed `@` above the candidate.
+Keep the task history linear from the pinned base: one logical change per tested, bisectable commit. Squash fixes into the commit they correct with `jj squash --into <revision>`, even after publication. Give independent changes their own commits.
+
+Before human review, verify the full candidate diff, linear commit order and absence of conflicts. Advance the task bookmark to the verified, described tip and record the full base and tip IDs and check results. Leave an empty undescribed `@` above the candidate.
 
 ## Rex panes
 
