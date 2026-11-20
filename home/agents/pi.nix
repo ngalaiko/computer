@@ -37,6 +37,7 @@ in
     ".pi/agent/extensions/quota.ts".source = import ./pi/quota { inherit pkgs; };
     ".pi/agent/mcp.json".text = builtins.toJSON { inherit (config.agents.pi) mcpServers; };
     ".pi/agent/skills/development".source = ./pi/skills/development;
+    ".pi/agent/skills/oyo".source = ./pi/skills/oyo;
     ".pi/agent/skills/playbook".source = ./pi/skills/playbook;
   }
   // lib.optionalAttrs pkgs.stdenv.isDarwin {

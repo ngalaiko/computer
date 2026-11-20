@@ -25,7 +25,7 @@ Before human review, verify the full candidate diff, linear commit order and abs
 
 Long-running task processes (servers, databases, workers and watchers) run in labeled, minimized floating panes in the adopted tab, without taking focus. Use the installed `development` skill for launch, readiness and shutdown. Record exact process, layer and block IDs, and verify the pane is minimized in the right window. If that cannot be done, report the blocker rather than launching a detached job or substituting a split. Tests, builds and one-off commands use ordinary tools.
 
-Anything the operator is meant to inspect opens in a split beside Pi, using the verified Pi block as the anchor. Use a read-only viewer for files and reports; use Oyo for diffs. Record and verify each task-owned split. Preserve user-owned panes, the adopted Pi tab and the shared session.
+Anything the operator is meant to inspect opens in a split beside Pi, using the verified Pi block as the anchor. Use a read-only viewer for files and reports; load the installed `oyo` skill for diffs. Record and verify each task-owned split. Preserve user-owned panes, the adopted Pi tab and the shared session.
 
 ## Pause and resume
 

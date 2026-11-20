@@ -16,4 +16,5 @@ It uses existing Claude Code and Pi/Codex logins. macOS may prompt for Keychain 
 
 - [`/skill:playbook`](skills/playbook/SKILL.md) is explicit-only. It adopts the current Rex tab for one task, uses JJ workspaces, and runs review, publication and cleanup through the native CLIs.
 - [Development](skills/development/SKILL.md) puts long-running task processes in minimized floating Rex panes. Review views open in splits.
-- Oyo feedback is read on demand; there is no background watcher or custom subagent manager. If the active harness has no subagent support, implement serially and report how review was done.
+- [`/skill:oyo`](skills/oyo/SKILL.md) steers the Oyo diff beside Pi and reads Oyo feedback into Pi on demand.
+- If the active harness has no subagent support, implement serially and report how review was done.
