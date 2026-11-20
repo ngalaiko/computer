@@ -3,6 +3,10 @@
 Home Manager installs the theme, default settings, MCP configuration, footer and skills.
 Apply Home Manager and restart Pi after changing this configuration.
 
+When Pi needs an answer or approval to proceed, `ask_user` opens a native dialog.
+Rex marks the tab as needing attention until the dialog closes.
+For macOS banners while the tab is in the background, enable Rex’s **Show System Notifications** activity setting and allow notifications for Rex in macOS.
+
 The footer shows quota pace with Nerd Font icons: sparkle for Claude, terminal for Codex.
 For example, `5h+` means ahead of pace; `7d−` means behind.
 On-pace and unavailable windows are omitted. It refreshes every two minutes.
