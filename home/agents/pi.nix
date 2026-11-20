@@ -41,6 +41,7 @@ in
     ".pi/agent/skills/playbook".source = ./pi/skills/playbook;
   }
   // lib.optionalAttrs pkgs.stdenv.isDarwin {
+    ".pi/agent/extensions/oyo-feedback.ts".source = ./pi/oyo-feedback.ts;
     ".pi/agent/skills/agent-browser".source = ./pi/skills/agent-browser;
   };
 

@@ -29,6 +29,6 @@ Anything the operator is meant to inspect opens in a split beside Pi, using the 
 
 ## Pause and resume
 
-On an explicit pause, stop new work and settle in-flight operations enough to know their outcome. Stop or verify idle all writers, account for queued work, and record pending full revision IDs for all task workspaces. If liveness or outcome is uncertain, record it and do not claim a stable snapshot. Save the current phase, evidence, open decisions and first safe next action in the task note. Do not commit just to pause, publish, or tear down. A late result does not resume work.
+On an explicit pause, stop new work and settle in-flight operations enough to know their outcome. Stop or verify idle all writers, account for queued work, and record pending full revision IDs for all task workspaces. If liveness or outcome is uncertain, record it and do not claim a stable snapshot. If Oyo is connected, stop its feedback binding using the `oyo` skill. Save the current phase, evidence, open decisions and first safe next action in the task note. Do not commit just to pause, publish, or tear down. A late result does not resume work.
 
-On explicit continuation, reconcile the note with live Rex, JJ and PR state before editing. Do not adopt a task from another live owner, replay uncertain work, or treat evidence from a different snapshot as current.
+On explicit continuation, reconcile the note with live Rex, JJ and PR state before editing. Use the `oyo` skill to rebind any resumed review. Do not adopt a task from another live owner, replay uncertain work, or treat evidence from a different snapshot as current.
