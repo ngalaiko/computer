@@ -86,7 +86,7 @@ in
       "secretive" # Secure Enclave SSH agent (see home/ssh.nix)
       "sublime-merge"
       "tailscale-app"
-      "telegram"
+      "telegram@beta"
       "zoom"
       "jsattler/tap/bettercapture"
     ];
