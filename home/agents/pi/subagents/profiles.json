@@ -7,7 +7,7 @@
   },
   "worker": {
     "description": "Implement cross-file tasks; caller selects medium effort or high for difficult work.",
-    "model": "openai-codex/gpt-6.1-sol",
+    "model": "openai-codex/gpt-6.2-sol",
     "tools": "read, bash, edit, write, grep, find, ls"
   },
   "small-worker": {

@@ -1,0 +1,289 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import { createRex } from "./rex-agents/rex.ts";
+const parent = {
+  sessionId: "session:parent",
+  blockId: "block:parent",
+  server: "unix:///tmp/rex.sock",
+};
+const pane = {
+  sessionId: parent.sessionId,
+  blockId: "block:child",
+  windowId: "window:parent",
+  layerId: "layer:child",
+  server: parent.server,
+  label: "rex-agent-child",
+};
+
+test("launch targets the parent block without shell interpolation", async () => {
+  let invocation;
+  const rex = createRex({
+    binary: "/bin/rex",
+    execute: async (_file, args) => {
+      invocation = args;
+      return {
+        stdout: JSON.stringify({
+          window_id: pane.windowId,
+          layer_id: pane.layerId,
+          block_ids: [pane.blockId],
+        }),
+      };
+    },
+  });
+  assert.deepEqual(
+    await rex.launch({
+      parent,
+      childId: "child",
+      command: ["/bin/pi", "a b", "$(touch nope)"],
+      cwd: "/tmp/a b",
+    }),
+    pane,
+  );
+  const input = JSON.parse(invocation.at(-1));
+  assert.deepEqual(input.command, ["/bin/pi", "a b", "$(touch nope)"]);
+  assert.equal(input.parent_block, parent.blockId);
+  assert.ok(invocation.includes("--autostart=false"));
+  assert.ok(invocation.includes(parent.server));
+});
+
+test("friendly labels preserve the full ownership identity", async () => {
+  const label = "Inspect auth flow · child";
+  let supplied;
+  const rex = createRex({
+    binary: "/bin/rex",
+    execute: async (_file, args) => {
+      supplied = JSON.parse(args.at(-1));
+      return {
+        stdout: JSON.stringify({
+          window_id: pane.windowId,
+          layer_id: pane.layerId,
+          block_ids: [pane.blockId],
+        }),
+      };
+    },
+  });
+  const created = await rex.launch({
+    parent,
+    childId: "child",
+    label,
+    command: ["/bin/pi"],
+    cwd: "/tmp",
+  });
+  assert.equal(created.label, label);
+  assert.equal(supplied.label, label);
+});
+
+test("remote endpoints cannot launch local IPC children", async () => {
+  const rex = createRex({
+    binary: "/bin/rex",
+    execute: async () => {
+      throw new Error("must not launch");
+    },
+  });
+  await assert.rejects(
+    rex.launch({
+      parent: { ...parent, server: "tcp://remote:1234" },
+      childId: "child",
+      command: ["/bin/pi"],
+      cwd: "/tmp",
+    }),
+    /local Unix/,
+  );
+});
+
+test("failed launches never expose encoded bootstrap secrets", async () => {
+  const rex = createRex({
+    binary: "/bin/rex",
+    execute: async (_file, args) => {
+      throw Object.assign(new Error(JSON.stringify(args)), {
+        stderr: "No such executable",
+        code: 1,
+      });
+    },
+  });
+  await assert.rejects(
+    rex.launch({
+      parent,
+      childId: "child",
+      command: ["env", "PI_REX_AGENT=secret-encoded"],
+      cwd: "/tmp",
+    }),
+    (error) =>
+      /No such executable/.test(error.message) &&
+      !error.message.includes("secret-encoded"),
+  );
+});
+
+test("Rex subscriptions ignore terminal output noise and drain diagnostics", () => {
+  const child = new EventEmitter();
+  child.stdout = new PassThrough();
+  child.stderr = new PassThrough();
+  child.kill = () => {};
+  const rex = createRex({ binary: "/bin/rex", spawn: () => child });
+  let notifications = 0;
+  const stop = rex.subscribe(parent, () => notifications++);
+  const emit = (event) =>
+    child.stdout.write(
+      JSON.stringify({
+        type: "session_event",
+        payload: { session_id: parent.sessionId, event },
+      }) + "\n",
+    );
+  emit({ type: "block_event", payload: { name: "title_changed" } });
+  assert.equal(notifications, 0);
+  emit({ type: "block_event", payload: { name: "process_changed" } });
+  assert.equal(notifications, 1);
+  emit({ type: "block_closed", payload: { block_id: pane.blockId } });
+  assert.equal(notifications, 2);
+  assert.equal(child.stderr.readableFlowing, true);
+  stop();
+  emit({ type: "block_closed" });
+  assert.equal(notifications, 2);
+});
+
+function server() {
+  let blocks = [{ block_id: pane.blockId, label: pane.label }];
+  const execute = async (_file, args) => {
+    const method = args[7];
+    if (method === "session.view")
+      return {
+        stdout: JSON.stringify({
+          windows: [
+            {
+              window_id: pane.windowId,
+              layers: [{ layer_id: pane.layerId, blocks }],
+            },
+          ],
+        }),
+      };
+    if (method === "block.close") {
+      const input = JSON.parse(args[8]);
+      assert.equal(input.block_id, pane.blockId);
+      blocks = [];
+      return { stdout: "{}" };
+    }
+    throw new Error("Unsupported method " + method);
+  };
+  return {
+    execute,
+    replace: () => {
+      blocks[0].label = "user-owned";
+    },
+  };
+}
+
+test("close removes only the owned child pane and confirms disappearance", async () => {
+  const fake = server();
+  const rex = createRex({ binary: "/bin/rex", execute: fake.execute });
+  await rex.close(pane);
+  assert.equal(await rex.reconcile(parent, "child"), undefined);
+});
+
+test("close refuses a renamed pane", async () => {
+  const fake = server();
+  fake.replace();
+  const rex = createRex({ binary: "/bin/rex", execute: fake.execute });
+  await assert.rejects(rex.close(pane), /ownership changed/);
+});
+
+test("a missing session on a reachable server proves the old pane is gone", async () => {
+  const rex = createRex({
+    binary: "/bin/rex",
+    execute: async (_file, args) => {
+      if (args[3] === "ls") return { stdout: JSON.stringify({ sessions: [] }) };
+      throw new Error("Session not found");
+    },
+  });
+  assert.equal(await rex.inspect(pane), "gone");
+  assert.equal(await rex.reconcile(parent, "child"), undefined);
+  await rex.close(pane);
+});
+
+test("transport failure means unknown, not gone", async () => {
+  const rex = createRex({
+    binary: "/bin/rex",
+    execute: async () => {
+      throw new Error("Disconnected");
+    },
+  });
+  assert.equal(await rex.inspect(pane), "unknown");
+});
+
+test(
+  "live Rex launch is minimized in the parent tab and preserves focus",
+  { skip: process.env.PI_REX_LIVE_TEST !== "1" },
+  async () => {
+    const live = {
+      sessionId: process.env.REX_SESSION,
+      blockId: process.env.REX_BLOCK,
+      server: process.env.REX_SERVER,
+    };
+    assert.ok(live.sessionId && live.blockId && live.server);
+    const inspect = () =>
+      JSON.parse(
+        execFileSync(
+          "rex",
+          [
+            "--autostart=false",
+            "--server",
+            live.server,
+            "session",
+            "inspect",
+            live.sessionId,
+            "--json",
+          ],
+          { encoding: "utf8" },
+        ),
+      );
+    const before = inspect();
+    const anchor = before.windows.find((w) =>
+      w.layers.some((l) => l.blocks.some((b) => b.block_id === live.blockId)),
+    );
+    const rex = createRex();
+    let created, duplicate;
+    const childId = randomUUID();
+    try {
+      created = await rex.launch({
+        parent: live,
+        childId,
+        command: ["/bin/cat"],
+        cwd: process.cwd(),
+      });
+      const after = inspect();
+      const window = after.windows.find(
+        (w) => w.window_id === anchor.window_id,
+      );
+      assert.equal(after.windows.length, before.windows.length);
+      assert.equal(created.windowId, anchor.window_id);
+      assert.equal(after.active_window_id, before.active_window_id);
+      assert.equal(window.focused_block_id, anchor.focused_block_id);
+      const layer = window.layers.find((l) => l.layer_id === created.layerId);
+      assert.equal(layer.kind, "floating");
+      assert.equal(layer.state, "minimized");
+      assert.equal(await rex.inspect(created), "alive");
+      const placementId = randomUUID();
+      await assert.rejects(async () => {
+        duplicate = await rex.launch({
+          parent: live,
+          childId,
+          placementId,
+          label: `Duplicate task · ${childId}/${placementId}`,
+          command: ["/bin/cat"],
+          cwd: process.cwd(),
+        });
+      }, /already exists/);
+    } finally {
+      if (duplicate) await rex.close(duplicate);
+      if (created) await rex.close(created);
+    }
+    assert.equal(await rex.inspect(created), "gone");
+    const absent = { ...created, sessionId: randomUUID() };
+    assert.equal(await rex.inspect(absent), "gone");
+    assert.equal(await rex.reconcile(absent, randomUUID()), undefined);
+    await rex.close(absent);
+  },
+);

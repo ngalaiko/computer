@@ -1,0 +1,308 @@
+import { execFile, spawn } from "node:child_process";
+import { accessSync, constants } from "node:fs";
+import { delimiter, isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import type { Parent, Pane, Rex } from "./types.ts";
+
+const execute = promisify(execFile);
+export function findExecutable(name: string, env = process.env): string {
+  for (const candidate of isAbsolute(name)
+    ? [name]
+    : (env.PATH ?? "")
+        .split(delimiter)
+        .filter(Boolean)
+        .map((p) => resolve(p, name))) {
+    try {
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      /* Try the next executable. */
+    }
+  }
+  throw new Error(`Executable not found: ${name}`);
+}
+
+export function createRex(
+  options: {
+    binary?: string;
+    env?: NodeJS.ProcessEnv;
+    execute?: any;
+    spawn?: any;
+  } = {},
+): Rex {
+  const env = options.env ?? process.env;
+  const binary =
+    options.binary ??
+    findExecutable(env.REX_BIN_DIR ? join(env.REX_BIN_DIR, "rex") : "rex", env);
+  const run = async (server: string, args: string[]) => {
+    let result;
+    try {
+      result = await (options.execute ?? execute)(
+        binary,
+        ["--autostart=false", "--server", server, ...args],
+        {
+          env,
+          timeout: 15000,
+          maxBuffer: 8 * 1024 * 1024,
+        },
+      );
+    } catch (error) {
+      const failure = error as NodeJS.ErrnoException & { stderr?: string };
+      const reason = String(failure.stderr || failure.code || "request failed")
+        .replace(/PI_REX_AGENT=[A-Za-z0-9_-]+/g, "PI_REX_AGENT=[redacted]")
+        .slice(0, 1024);
+      throw new Error(`Rex ${args[0]} failed: ${reason}`);
+    }
+    try {
+      return result.stdout.trim() ? JSON.parse(result.stdout) : {};
+    } catch {
+      throw new Error("Rex returned malformed JSON");
+    }
+  };
+  const api = (
+    parent: { sessionId: string; server: string },
+    method: string,
+    args = {},
+  ) =>
+    run(parent.server, [
+      "api",
+      "call",
+      "-s",
+      parent.sessionId,
+      method,
+      JSON.stringify({ session_id: parent.sessionId, ...args }),
+    ]);
+  const view = (parent: { sessionId: string; server: string }) =>
+    api(parent, "session.view");
+  const placed = (
+    snapshot: any,
+    parent: { sessionId: string; server: string },
+  ) => {
+    if (!Array.isArray(snapshot.windows))
+      throw new Error("Malformed Rex session view");
+    return snapshot.windows.flatMap((window: any) => {
+      if (!Array.isArray(window.layers))
+        throw new Error("Malformed Rex layers");
+      return window.layers.flatMap((layer: any) => {
+        if (!Array.isArray(layer.blocks))
+          throw new Error("Malformed Rex blocks");
+        return layer.blocks.map(
+          (block: any) =>
+            ({
+              sessionId: parent.sessionId,
+              server: parent.server,
+              windowId: window.window_id,
+              layerId: layer.layer_id,
+              blockId: block.block_id,
+              label: block.label,
+            }) as Pane,
+        );
+      });
+    });
+  };
+  const sessionAbsent = async (pane: { sessionId: string; server: string }) => {
+    const result = await run(pane.server, ["ls", "--json"]);
+    if (
+      !Array.isArray(result.sessions) ||
+      result.sessions.some(
+        (session: any) => typeof session.session_id !== "string",
+      )
+    )
+      throw new Error("Malformed Rex session listing");
+    return !result.sessions.some(
+      (session: any) => session.session_id === pane.sessionId,
+    );
+  };
+  const owned = async (pane: Pane) => {
+    const current = placed(await view(pane), pane).find(
+      (p: Pane) => p.blockId === pane.blockId,
+    );
+    if (!current) return undefined;
+    if (
+      current.label !== pane.label ||
+      current.windowId !== pane.windowId ||
+      current.layerId !== pane.layerId
+    )
+      throw new Error("Rex pane ownership changed");
+    return current;
+  };
+  return {
+    async launch({
+      parent,
+      childId,
+      placementId = childId,
+      label: requestedLabel,
+      command,
+      cwd,
+    }) {
+      if (!parent.server.startsWith("unix://"))
+        throw new Error("Rex agents require a local Unix server endpoint");
+      const label = requestedLabel ?? `rex-agent-${childId}`;
+      if (
+        !label.endsWith(placementId) ||
+        Buffer.byteLength(label) > 128 ||
+        /[\u0000-\u001f\u007f-\u009f]/.test(label)
+      )
+        throw new Error("Invalid Rex agent label");
+      const result = await run(parent.server, [
+        "do",
+        "-s",
+        parent.sessionId,
+        "-b",
+        parent.blockId,
+        fileURLToPath(new URL("./launch.lua", import.meta.url)),
+        "--args",
+        JSON.stringify({
+          parent_block: parent.blockId,
+          child_id: childId,
+          command,
+          cwd,
+          label,
+        }),
+      ]);
+      if (
+        !result.window_id ||
+        !result.layer_id ||
+        result.block_ids?.length !== 1 ||
+        !result.block_ids[0]
+      )
+        throw new Error("Rex launch did not confirm one floating pane");
+      return {
+        sessionId: parent.sessionId,
+        server: parent.server,
+        windowId: result.window_id,
+        layerId: result.layer_id,
+        blockId: result.block_ids[0],
+        label,
+      };
+    },
+    async reconcile(
+      parent: Parent,
+      childId: string,
+      label = `rex-agent-${childId}`,
+    ) {
+      if (!label.endsWith(childId))
+        throw new Error("Rex label does not identify this child");
+      let snapshot;
+      try {
+        snapshot = await view(parent);
+      } catch (error) {
+        try {
+          if (await sessionAbsent(parent)) return undefined;
+        } catch {
+          /* No absence proof. */
+        }
+        throw error;
+      }
+      const matches = placed(snapshot, parent).filter(
+        (p: Pane) => p.label === label,
+      );
+      if (matches.length > 1) throw new Error("Ambiguous Rex child ownership");
+      return matches[0];
+    },
+    async inspect(pane) {
+      try {
+        if (!(await owned(pane))) return "gone";
+        const process = await run(pane.server, [
+          "block",
+          "call",
+          "-s",
+          pane.sessionId,
+          "-b",
+          pane.blockId,
+          "process",
+        ]);
+        if (process.last_exit != null && !process.child) return "gone";
+        return "alive";
+      } catch {
+        try {
+          if (await sessionAbsent(pane)) return "gone";
+        } catch {
+          /* No liveness proof. */
+        }
+        return "unknown";
+      }
+    },
+    async reveal(pane) {
+      if (!(await owned(pane))) throw new Error("Rex pane is gone");
+      await api(pane, "session.set_layer_state", {
+        layer_id: pane.layerId,
+        state: "normal",
+        focus: true,
+      });
+    },
+    async close(pane) {
+      try {
+        if (!(await owned(pane))) return;
+      } catch (error) {
+        try {
+          if (await sessionAbsent(pane)) return;
+        } catch {
+          /* Preserve ownership uncertainty. */
+        }
+        throw error;
+      }
+      await api(pane, "block.close", { block_id: pane.blockId });
+      if (await owned(pane))
+        throw new Error("Rex pane closure was not confirmed");
+    },
+    subscribe(parent, listener) {
+      const child = (options.spawn ?? spawn)(
+        binary,
+        [
+          "--autostart=false",
+          "--server",
+          parent.server,
+          "events",
+          "-s",
+          parent.sessionId,
+          "--json",
+        ],
+        { env, stdio: ["ignore", "pipe", "pipe"] },
+      );
+      let buffer = "",
+        stopped = false;
+      const notify = () => {
+        if (!stopped) listener();
+      };
+      child.on("error", notify);
+      child.on("close", notify);
+      child.stderr?.resume();
+      child.stdout?.on("data", (chunk: Buffer) => {
+        buffer += chunk.toString("utf8");
+        if (buffer.length > 1024 * 1024) {
+          buffer = "";
+          notify();
+          return;
+        }
+        let newline;
+        while ((newline = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, newline);
+          buffer = buffer.slice(newline + 1);
+          try {
+            const event = JSON.parse(line);
+            const item =
+              event.type === "session_event" ? event.payload?.event : event;
+            if (
+              ["block_closed", "window_closed", "session_destroyed"].includes(
+                item?.type,
+              ) ||
+              (item?.type === "block_event" &&
+                ["child_exited", "process_changed"].includes(
+                  item.payload?.name,
+                ))
+            )
+              notify();
+          } catch {
+            notify();
+          }
+        }
+      });
+      return () => {
+        stopped = true;
+        child.kill();
+      };
+    },
+  };
+}

@@ -17,4 +17,19 @@ It uses existing Claude Code and Pi/Codex logins. macOS may prompt for Keychain 
 - [`/skill:playbook`](skills/playbook/SKILL.md) is explicit-only. It adopts the current Rex tab for one task, uses JJ workspaces, and runs review, publication and cleanup through the native CLIs.
 - [Development](skills/development/SKILL.md) puts long-running task processes in minimized floating Rex panes. Review views open in splits.
 - [`/skill:oyo`](skills/oyo/SKILL.md) steers the Oyo diff beside Pi and delivers new or edited local comments automatically on macOS. `/oyo-feedback-stop` disconnects the review.
-- `@tintinweb/pi-subagents` runs explorer, worker, small-worker, and reviewer roles in the background. Use `/agents` to inspect roles and runs. Give each writer a separate JJ workspace; read-only roles can inspect a stable snapshot. Subagents do not launch Rex splits.
+## Rex subagents
+
+Inside Rex, `agent_spawn` launches explorer, worker, small-worker, or reviewer as
+a native Pi process in a minimized floating pane in the parent's tab. Pass the
+absolute workspace path as `cwd`; pass `medium` or `high` as `thinking` for workers.
+For parallel writes, give each writer a separate JJ workspace. Read-only roles
+can inspect a stable snapshot.
+
+Results arrive automatically. Use `/agents` to list children and
+`/agent-focus ID` to show one. Use `agent_status` to inspect results,
+`agent_send` to steer or queue follow-up work, `agent_stop` to close a child,
+and `agent_resume` to reopen a saved conversation. Idle panes close after ten
+minutes; history stays in Pi.
+
+Home Manager removes the managed Tintinweb package and role files on activation.
+Existing Tintinweb runs are not migrated. Restart Pi after activation.
