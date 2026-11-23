@@ -5,6 +5,35 @@
   ...
 }:
 let
+  subagentSettings = builtins.fromJSON (builtins.readFile ./pi/subagents/config.json);
+  subagentProfiles = builtins.fromJSON (builtins.readFile ./pi/subagents/profiles.json);
+  subagentFiles = lib.mapAttrs' (
+    name: profile:
+    let
+      frontmatter = profile // {
+        inherit name;
+        extensions = [ "${config.home.homeDirectory}/.pi/agent/subagent-extensions/command-guards.ts" ];
+        skills = true;
+        allowed_subagents = false;
+        prompt_mode = "replace";
+        inherit_context = false;
+        isolation = "off";
+      };
+    in
+    lib.nameValuePair ".pi/agent/agents/${name}.md" {
+      text =
+        "---\n"
+        + lib.concatStringsSep "\n" (
+          lib.mapAttrsToList (key: value: "${key}: ${builtins.toJSON value}") frontmatter
+        )
+        + "\n---\n\n"
+        + builtins.readFile ./AGENTS.md
+        + "\n"
+        + builtins.readFile (
+          if name == "small-worker" then ./pi/subagents/worker.md else ./pi/subagents + "/${name}.md"
+        );
+    }
+  ) subagentProfiles;
   settings = pkgs.writeText "pi-settings.json" (
     builtins.toJSON {
       defaultProvider = "openai-codex";
@@ -16,6 +45,7 @@ let
       showHardwareCursor = true;
       collapseChangelog = true;
       packages = [
+        "npm:@tintinweb/pi-subagents@0.22.0"
         "npm:pi-web-access@0.44.0"
         "git:github.com/earendil-works/pi-claude-code@d5b5e04c314d3452d357174d16d10dda34daa2d2"
       ];
@@ -39,7 +69,10 @@ in
     ".pi/agent/skills/development".source = ./pi/skills/development;
     ".pi/agent/skills/oyo".source = ./pi/skills/oyo;
     ".pi/agent/skills/playbook".source = ./pi/skills/playbook;
+    ".pi/agent/subagents.json".text = builtins.toJSON subagentSettings;
+    ".pi/agent/subagent-extensions/command-guards.ts".source = ./pi/command-guards.ts;
   }
+  // subagentFiles
   // lib.optionalAttrs pkgs.stdenv.isDarwin {
     ".pi/agent/extensions/oyo-feedback.ts".source = ./pi/oyo-feedback.ts;
     ".pi/agent/skills/agent-browser".source = ./pi/skills/agent-browser;

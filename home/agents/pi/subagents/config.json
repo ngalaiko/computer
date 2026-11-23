@@ -1,0 +1,16 @@
+{
+  "maxConcurrent": 4,
+  "maxConcurrentForeground": 2,
+  "maxSubagentDepth": 1,
+  "fallbackSubagent": "none",
+  "disableDefaultAgents": true,
+  "worktreeIsolation": false,
+  "schedulingEnabled": false,
+  "workflowsEnabled": false,
+  "packageAgents": false,
+  "packageWorkflows": false,
+  "backgroundByDefault": true,
+  "widgetMode": "all",
+  "fleetView": true,
+  "showModel": true
+}
