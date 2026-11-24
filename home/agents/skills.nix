@@ -5,15 +5,13 @@
   ...
 }:
 let
-  manifest = builtins.fromJSON (
-    builtins.readFile "${inputs.mattpocock-skills}/.claude-plugin/plugin.json"
-  );
-  pluginSkills = builtins.listToAttrs (
-    map (path: {
-      name = builtins.baseNameOf path;
-      value = lib.mkDefault "${inputs.mattpocock-skills}/${lib.removePrefix "./" path}";
-    }) manifest.skills
-  );
+  upstreamSkills = lib.genAttrs [
+    "code-review"
+    "codebase-design"
+    "diagnosing-bugs"
+    "research"
+    "tdd"
+  ] (name: lib.mkDefault "${inputs.mattpocock-skills}/skills/engineering/${name}");
 in
 {
   options.agents.skills = lib.mkOption {
@@ -23,7 +21,9 @@ in
   };
 
   config = {
-    agents.skills = pluginSkills // {
+    agents.skills = upstreamSkills // {
+      writing-for-agents = lib.mkDefault "${inputs.mattpocock-skills}/skills/productivity/writing-for-agents";
+      pr = ./skills/pr;
       rex = ./skills/rex;
     };
     home.file = lib.mapAttrs' (

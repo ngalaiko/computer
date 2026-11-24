@@ -26,13 +26,6 @@ _: {
       ...
     }:
     let
-      # shared skills from encoredev/agents-setup; sync-skills is replaced by
-      # `nix flake update --flake ./hosts/macbook encore-agents-setup`.
-      agentSkills = lib.mapAttrs (name: _: "${inputs.encore-agents-setup}/skills/${name}") (
-        lib.filterAttrs (name: type: type == "directory" && name != "sync-skills") (
-          builtins.readDir "${inputs.encore-agents-setup}/skills"
-        )
-      );
     in
     {
       imports = [ inputs.encore.homeModules.default ];
@@ -61,7 +54,7 @@ _: {
         inputs.dash0-cli.packages.${pkgs.stdenv.hostPlatform.system}.dash0
       ];
 
-      agents.skills = agentSkills;
+      agents.skills.encore-service = "${inputs.encore-agents-setup}/skills/encore-service";
 
       agents.pi = {
         mcpServers = {
