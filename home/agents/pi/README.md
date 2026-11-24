@@ -22,8 +22,9 @@ It uses existing Claude Code and Pi/Codex logins. macOS may prompt for Keychain 
 Inside Rex, `agent_spawn` launches explorer, worker, small-worker, or reviewer as
 a native Pi process in a minimized floating pane in the parent's tab. Pass the
 absolute workspace path as `cwd`; pass `medium` or `high` as `thinking` for workers.
-For parallel writes, give each writer a separate JJ workspace. Read-only roles
-can inspect a stable snapshot.
+All profiles have the same local tools, including shell and file editing.
+Explorers and reviewers are instructed to keep the workspace unchanged.
+For parallel writes, give each writer a separate JJ workspace.
 
 Results arrive automatically. Use `/agents` to list children and
 `/agent-focus ID` to show one. Use `agent_status` to inspect results,

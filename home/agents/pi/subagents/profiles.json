@@ -3,7 +3,7 @@
     "description": "Answer bounded codebase questions with execution paths and evidence; keep files unchanged.",
     "model": "openai-codex/gpt-6-luna",
     "thinking": "high",
-    "tools": "read, grep, find, ls"
+    "tools": "read, bash, edit, write, grep, find, ls"
   },
   "worker": {
     "description": "Implement cross-file tasks; caller selects medium effort or high for difficult work.",
@@ -20,6 +20,6 @@
     "description": "Review requirements and diffs independently; report concrete bugs and missing tests.",
     "model": "claude-code/claude-opus-5-5",
     "thinking": "high",
-    "tools": "read, grep, find, ls"
+    "tools": "read, bash, edit, write, grep, find, ls"
   }
 }

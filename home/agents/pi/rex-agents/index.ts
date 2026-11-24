@@ -88,7 +88,7 @@ export default function (pi: ExtensionAPI) {
     name: "agent_spawn",
     label: "Spawn Rex agent",
     description:
-      "Delegate a self-contained task to a fresh native Pi in a minimized floating pane in this tab. Returns a child ID after acceptance; completion and confirmed pane/process exits arrive automatically. Profiles: explorer, reviewer (read-only), worker, small-worker. Specify worker thinking explicitly. No nested delegation or worktrees.",
+      "Delegate a self-contained task to a fresh native Pi in a minimized floating pane in this tab. Returns a child ID after acceptance; completion and confirmed pane/process exits arrive automatically. Profiles: explorer, reviewer, worker, small-worker. Specify worker thinking explicitly. No nested delegation or worktrees.",
     parameters: Type.Object({
       profile: Type.String(),
       name: Type.Optional(
