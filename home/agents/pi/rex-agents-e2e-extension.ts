@@ -9,7 +9,7 @@ import register from "./rex-agents/index.ts";
 import { channel } from "./rex-agents/wire.ts";
 
 // Opt-in native-Pi test controller; not deployed by Home Manager.
-export default function (pi: ExtensionAPI) {
+export default async function (pi: ExtensionAPI) {
   const path = process.env.PI_REX_AGENTS_TEST_SOCKET;
   if (!path?.startsWith("/tmp/pi-rex-e2e-"))
     throw new Error("Missing E2E controller socket");
@@ -25,7 +25,7 @@ export default function (pi: ExtensionAPI) {
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
-  register(wrapped);
+  await register(wrapped);
   const instanceId = randomUUID();
   let treeEvents = 0;
   pi.registerCommand("rex-e2e-tree", {

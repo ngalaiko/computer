@@ -16,28 +16,35 @@ import { createRecovery } from "./recovery.ts";
 import { buildLaunchCommand, loadConfig, resolvePiCommand } from "./config.ts";
 import { createRex } from "./rex.ts";
 
-export default function (pi: ExtensionAPI) {
+async function resolveRexContext() {
+  if (!process.env.REX_BLOCK) return;
+  try {
+    const rex = createRex();
+    const parent = await rex.resolveParent();
+    if (parent) return { rex, parent };
+  } catch {
+    // No reachable Rex pane.
+  }
+}
+
+export default async function (pi: ExtensionAPI) {
   if (isChildProcess()) {
     registerChild(pi, formatSkillsForPrompt, getAgentDir());
     return;
   }
+  const context = await resolveRexContext();
+  if (!context) return;
   let coordinator: ReturnType<typeof createCoordinator> | undefined;
   let ready: Promise<void> = Promise.resolve();
   const initialize = async (ctx: ExtensionContext) => {
     if (!coordinator) {
-      const {
-        REX_SESSION: sessionId,
-        REX_BLOCK: blockId,
-        REX_SERVER: server,
-      } = process.env;
-      if (!sessionId || !blockId || !server) return;
       const agentDir = getAgentDir();
       const config = loadConfig(join(agentDir, "rex-agents.json"));
       const piBinary = resolvePiCommand(getPackageDir());
       coordinator = createCoordinator({
         pi,
         profiles: new Map(Object.entries(config.profiles)),
-        rex: createRex(),
+        rex: context.rex,
         connectChild,
         recoverChild: createRecovery((cwd, entries) =>
           SessionManager.inMemory(
@@ -46,7 +53,7 @@ export default function (pi: ExtensionAPI) {
             entries as Parameters<typeof SessionManager.inMemory>[2],
           ),
         ),
-        parent: { sessionId, blockId, server },
+        parent: context.parent,
         maxConcurrent: config.maxConcurrent,
         launchCommand: (profile, bootstrap, options) =>
           buildLaunchCommand(profile, bootstrap, options, {
@@ -74,10 +81,7 @@ export default function (pi: ExtensionAPI) {
   });
   const active = async () => {
     await ready;
-    if (!coordinator)
-      throw new Error(
-        "Rex delegation requires REX_SESSION, REX_BLOCK, and REX_SERVER",
-      );
+    if (!coordinator) throw new Error("Rex delegation is not initialized");
     return coordinator;
   };
   const result = (value: unknown) => ({

@@ -19,8 +19,10 @@ It uses existing Claude Code and Pi/Codex logins. macOS may prompt for Keychain 
 - [`/skill:oyo`](skills/oyo/SKILL.md) steers the Oyo diff beside Pi and delivers new or edited local comments automatically on macOS. `/oyo-feedback-stop` disconnects the review.
 ## Rex subagents
 
-Inside Rex, `agent_spawn` launches explorer, worker, small-worker, or reviewer as
-a native Pi process in a minimized floating pane in the parent's tab. Pass the
+Pi exposes delegation only in a verified local Rex pane. It resolves the
+session from `REX_BLOCK` through `rex whoami`; `REX_SESSION` is not required.
+`agent_spawn` launches explorer, worker, small-worker, or reviewer as a native Pi
+process in a minimized floating pane in the parent's tab. Pass the
 absolute workspace path as `cwd`; pass `medium` or `high` as `thinking` for workers.
 All profiles have the same local tools, including shell and file editing.
 Explorers and reviewers are instructed to keep the workspace unchanged.

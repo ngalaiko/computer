@@ -30,20 +30,24 @@ export function createRex(
     execute?: any;
     spawn?: any;
   } = {},
-): Rex {
+): Rex & { resolveParent(): Promise<Parent | undefined> } {
   const env = options.env ?? process.env;
   const binary =
     options.binary ??
     findExecutable(env.REX_BIN_DIR ? join(env.REX_BIN_DIR, "rex") : "rex", env);
-  const run = async (server: string, args: string[]) => {
+  const run = async (
+    server: string | undefined,
+    args: string[],
+    timeout = 15000,
+  ) => {
     let result;
     try {
       result = await (options.execute ?? execute)(
         binary,
-        ["--autostart=false", "--server", server, ...args],
+        ["--autostart=false", ...(server ? ["--server", server] : []), ...args],
         {
           env,
-          timeout: 15000,
+          timeout,
           maxBuffer: 8 * 1024 * 1024,
         },
       );
@@ -128,6 +132,24 @@ export function createRex(
     return current;
   };
   return {
+    async resolveParent() {
+      const blockId = env.REX_BLOCK;
+      if (!blockId) return;
+      const identity = await run(env.REX_SERVER, ["whoami", "--json"], 2000);
+      if (
+        identity?.block_id !== blockId ||
+        typeof identity.session_id !== "string" ||
+        !identity.session_id ||
+        typeof identity.endpoint !== "string" ||
+        !identity.endpoint.startsWith("unix://")
+      )
+        return;
+      return {
+        sessionId: identity.session_id,
+        blockId,
+        server: identity.endpoint,
+      };
+    },
     async launch({
       parent,
       childId,

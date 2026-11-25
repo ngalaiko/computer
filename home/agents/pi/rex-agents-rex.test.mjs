@@ -217,12 +217,13 @@ test(
   "live Rex launch is minimized in the parent tab and preserves focus",
   { skip: process.env.PI_REX_LIVE_TEST !== "1" },
   async () => {
-    const live = {
-      sessionId: process.env.REX_SESSION,
-      blockId: process.env.REX_BLOCK,
-      server: process.env.REX_SERVER,
-    };
-    assert.ok(live.sessionId && live.blockId && live.server);
+    const env = { ...process.env };
+    delete env.REX_SESSION;
+    delete env.REX_SERVER;
+    const rex = createRex({ env });
+    const live = await rex.resolveParent();
+    assert.ok(live);
+    assert.equal(live.blockId, env.REX_BLOCK);
     const inspect = () =>
       JSON.parse(
         execFileSync(
@@ -243,7 +244,6 @@ test(
     const anchor = before.windows.find((w) =>
       w.layers.some((l) => l.blocks.some((b) => b.block_id === live.blockId)),
     );
-    const rex = createRex();
     let created, duplicate;
     const childId = randomUUID();
     try {
