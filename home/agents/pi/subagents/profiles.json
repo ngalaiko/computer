@@ -18,7 +18,7 @@
   },
   "reviewer": {
     "description": "Review requirements and diffs independently; report concrete bugs and missing tests.",
-    "model": "claude-code/claude-opus-5-5",
+    "model": "claude-code/claude-fable-5-1",
     "thinking": "high",
     "tools": "read, bash, edit, write, grep, find, ls"
   }
