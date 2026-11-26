@@ -3,8 +3,8 @@
 - always use jujutsu
 - Write atomic, bisectable commits: one logical change each, with passing tests.
 - Prefer squashing fixes into the relevant existing commit with `jj squash --into <revision>` over adding fixup commits; keep history clean.
-- Otherwise, commit nonempty work with `jj commit -m "…"`; leave `@` empty and undescribed above the described changes, rather than describing `@` in place.
-- Reuse an existing empty `@` for the next change; avoid committing empty work or stacking redundant empty revisions.
+- Finish nonempty work with `jj describe -m "…"` and leave the completed change at `@`.
+- Before starting a separate change, reuse an empty, undescribed `@` or run `jj new` if `@` holds a completed change. Keep existing unfinished work separate.
 - Use `jj` instead of the direct Git CLI. Confirm the exact destination and revision before pushing.
 - never disclose agent authorship in commits (no co-authored-by, no generated-by, no tool trailers)
 </version_control>

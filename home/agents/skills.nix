@@ -23,6 +23,7 @@ in
   config = {
     agents.skills = upstreamSkills // {
       writing-for-agents = lib.mkDefault "${inputs.mattpocock-skills}/skills/productivity/writing-for-agents";
+      jujutsu = ./skills/jujutsu;
       pr = ./skills/pr;
       rex = ./skills/rex;
     };

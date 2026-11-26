@@ -19,7 +19,7 @@ For each slice, run relevant existing checks and inspect the actual result. For 
 
 Keep the task history linear from the pinned base: one logical change per tested, bisectable commit. Squash fixes into the commit they correct with `jj squash --into <revision>`, even after publication. Give independent changes their own commits.
 
-Before human review, verify the full candidate diff, linear commit order and absence of conflicts. Advance the task bookmark to the verified, described tip and record the full base and tip IDs and check results. Leave an empty undescribed `@` above the candidate.
+Before human review, verify the full candidate diff, linear commit order and absence of conflicts. Advance the task bookmark to the verified, described tip and record the full base and tip IDs and check results. Do not create a fresh `@` for handoff.
 
 ## Rex panes
 
