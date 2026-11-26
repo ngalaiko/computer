@@ -26,6 +26,21 @@ _: {
       ...
     }:
     let
+      # Pin the upstream release; nixpkgs lags behind.
+      stripe-cli = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
+        pname = "stripe-cli";
+        version = "1.55.15";
+        src = pkgs.fetchurl {
+          url = "https://github.com/stripe/stripe-cli/releases/download/v${finalAttrs.version}/stripe_${finalAttrs.version}_mac-os_arm64.tar.gz";
+          hash = "sha256-psCgWED80ynkTc2pWaHc3XpHNRbyDotnAJNXB3bFtRQ=";
+        };
+        sourceRoot = ".";
+        installPhase = ''
+          runHook preInstall
+          install -Dm755 stripe "$out/bin/stripe"
+          runHook postInstall
+        '';
+      });
     in
     {
       imports = [ inputs.encore.homeModules.default ];
