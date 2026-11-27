@@ -3,9 +3,9 @@
 Home Manager installs the theme, default settings, MCP configuration, footer and skills.
 Apply Home Manager and restart Pi after changing this configuration.
 
-When Pi needs an answer or approval to proceed, `ask_user` opens a native dialog.
-Rex marks the tab as needing attention until the dialog closes.
-For macOS banners while the tab is in the background, enable Rex’s **Show System Notifications** activity setting and allow notifications for Rex in macOS.
+`ask_user` shows choices, free-text questions, and approvals in the Pi pane. A choice prompt also accepts a typed answer.
+Rex marks that tab as needing attention while Pi waits, without switching tabs.
+For macOS banners, enable Rex’s **Show System Notifications** and allow Rex notifications in macOS.
 
 The footer shows quota pace with Nerd Font icons: sparkle for Claude, terminal for Codex.
 For example, `5h+` means ahead of pace; `7d−` means behind.
@@ -17,6 +17,7 @@ It uses existing Claude Code and Pi/Codex logins. macOS may prompt for Keychain 
 - [`/skill:playbook`](skills/playbook/SKILL.md) is explicit-only. It adopts the current Rex tab for one task, uses JJ workspaces, and runs review, publication and cleanup through the native CLIs.
 - [Development](skills/development/SKILL.md) puts long-running task processes in minimized floating Rex panes. Review views open in splits.
 - [`/skill:oyo`](skills/oyo/SKILL.md) steers the Oyo diff beside Pi and delivers new or edited local comments automatically on macOS. `/oyo-feedback-stop` disconnects the review.
+
 ## Rex subagents
 
 Pi exposes delegation only in a verified local Rex pane. It resolves the
