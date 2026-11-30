@@ -73,7 +73,6 @@ in
 
     casks = [
       "amp-app" # ampcode.com coding agent app
-      "calibre"
       "daisydisk"
       "firefox"
       "little-snitch"
@@ -94,6 +93,7 @@ in
     masApps = {
       "Aeronaut" = 6670275450;
       "Amphetamine" = 937984704;
+      "BookShelves" = 6756848973;
       "Developer" = 640199958;
       "Kagi for Safari" = 1622835804;
       "NextDNS" = 1464122853;
