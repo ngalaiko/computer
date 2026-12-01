@@ -8,6 +8,7 @@ in
     uid = 2003;
     group = "dasha";
     isNormalUser = true;
+    linger = true;
     inherit home;
     homeMode = "0700";
     shell = pkgs.bashInteractive;
