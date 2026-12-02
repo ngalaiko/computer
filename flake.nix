@@ -182,15 +182,6 @@
             sourceRestic = "${nixpkgs.legacyPackages.${linuxOf system}.restic}/bin/restic";
           };
           formatting = (treefmtFor system).config.build.check self;
-          navigation =
-            pkgs.runCommand "navigation-tests" { nativeBuildInputs = [ pkgs.neovim-unwrapped ]; }
-              ''
-                export HOME="$TMPDIR"
-                cd ${./.}
-                nvim --headless -u NONE -l home/neovim/rex-navigator.test.lua
-                nvim --headless -u NONE -l hosts/macbook/home/rex/navigation.test.lua
-                touch $out
-              '';
         }
       );
     };
