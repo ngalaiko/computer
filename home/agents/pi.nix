@@ -70,6 +70,14 @@ in
   // lib.optionalAttrs pkgs.stdenv.isDarwin {
     ".pi/agent/extensions/oyo-feedback.ts".source = ./pi/oyo-feedback.ts;
     ".pi/agent/skills/agent-browser".source = ./pi/skills/agent-browser;
+    ".pi/agent/agent-browser.json".text = builtins.toJSON {
+      executablePath = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+      profile = "${config.home.homeDirectory}/Library/Application Support/Pi/Chrome";
+      session = "pi-chrome";
+      headed = true;
+      idleTimeout = "0";
+      args = "--restore-last-session";
+    };
   };
 
   # Pi also writes runtime preferences and state to this file.
