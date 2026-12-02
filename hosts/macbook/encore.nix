@@ -21,7 +21,6 @@ _: {
   home-manager.users."nikita" =
     {
       inputs,
-      lib,
       pkgs,
       ...
     }:

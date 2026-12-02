@@ -17,7 +17,16 @@ test("all deployed profiles have the full local Pi tool set", () => {
 
 test("Home Manager deploys Rex-native delegation instead of Tintinweb", () => {
   const module = read("../pi.nix");
-  assert.match(module, /"\.pi\/agent\/extensions\/rex-agents"\.source = \.\/pi\/rex-agents;/);
-  assert.match(module, /"\.pi\/agent\/rex-agents\.json"\.text = builtins\.toJSON rexAgentConfig;/);
-  assert.doesNotMatch(module, /npm:@tintinweb\/pi-subagents|"\.pi\/agent\/subagents\.json"/);
+  assert.match(
+    module,
+    /"\.pi\/agent\/extensions\/rex-agents"\.source = \.\/pi\/rex-agents;/,
+  );
+  assert.match(
+    module,
+    /"\.pi\/agent\/rex-agents\.json"\.text = builtins\.toJSON rexAgentConfig;/,
+  );
+  assert.doesNotMatch(
+    module,
+    /npm:@tintinweb\/pi-subagents|"\.pi\/agent\/subagents\.json"/,
+  );
 });

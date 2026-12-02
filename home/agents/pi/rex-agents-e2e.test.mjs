@@ -111,7 +111,9 @@ test(
           name,
           tools: p.tools.split(", "),
           skills: false,
-          extensions: [fileURLToPath(new URL("./command-guards.ts", import.meta.url))],
+          extensions: [
+            fileURLToPath(new URL("./command-guards.ts", import.meta.url)),
+          ],
           systemPrompt:
             shared +
             "\n" +
@@ -134,7 +136,15 @@ test(
         profiles,
         providerExtensions: {
           "claude-code": [
-            join(realAgentDir, "git", "github.com", "earendil-works", "pi-claude-code", "src", "index.ts"),
+            join(
+              realAgentDir,
+              "git",
+              "github.com",
+              "earendil-works",
+              "pi-claude-code",
+              "src",
+              "index.ts",
+            ),
           ],
         },
       }),

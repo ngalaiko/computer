@@ -17,15 +17,15 @@ Adapted from [danverbraganza/jujutsu-skill](https://github.com/danverbraganza/ju
 
 ## Revisions and history
 
-| Task | Command |
-| --- | --- |
-| Inspect the current stack | `jj --no-pager log -r 'trunk()..@'` |
-| Inspect one revision | `jj --no-pager show <change-id>` |
-| Continue a mutable change in this workspace | `jj edit <change-id>` |
-| Move selected fixes into an existing change | `jj squash --into <change-id> <paths>` |
+| Task                                            | Command                                         |
+| ----------------------------------------------- | ----------------------------------------------- |
+| Inspect the current stack                       | `jj --no-pager log -r 'trunk()..@'`             |
+| Inspect one revision                            | `jj --no-pager show <change-id>`                |
+| Continue a mutable change in this workspace     | `jj edit <change-id>`                           |
+| Move selected fixes into an existing change     | `jj squash --into <change-id> <paths>`          |
 | Extract selected paths into a separate revision | `jj split -m "Describe extracted work" <paths>` |
-| Transplant a revision and its descendants | `jj rebase -s <source> -o <destination>` |
-| Inspect recent repository operations | `jj --no-pager op log` |
+| Transplant a revision and its descendants       | `jj rebase -s <source> -o <destination>`        |
+| Inspect recent repository operations            | `jj --no-pager op log`                          |
 
 Check the exact targets before rewriting history. After a rewrite, verify the affected revisions and run `jj status` to spot conflicts. If recovery is needed, identify the operation in the log before considering `jj undo`; don't undo unrelated work.
 
