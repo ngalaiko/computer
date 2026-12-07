@@ -20,10 +20,7 @@ let
     "vault-permissions.service" = restore;
     "obsidian-sync.service" = vault;
     "wherenow.service" = vault;
-    "vault-sync.service" = [
-      vault
-      "finance-permissions.service"
-    ];
+    "vault-sync.service" = vault;
   }
   // lib.mapAttrs' (
     name: _: lib.nameValuePair "ingress-${name}.service" restore

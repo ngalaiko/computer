@@ -62,16 +62,6 @@ in
     environment.LEDGER_FILE = "/home/dasha/finance/main.ledger";
   };
 
-  systemd.services.vault-sync = {
-    requires = [ "finance-permissions.service" ];
-    after = [ "finance-permissions.service" ];
-    path = [ pkgs.ledger ];
-    environment = {
-      FINANCE_DIR = finance;
-      LEDGER_FILE = "${finance}/main.ledger";
-    };
-  };
-
   services.restic.backups.b2.exclude = [
     "/var/lib/amp/src/finance"
     "/home/dasha/finance"
