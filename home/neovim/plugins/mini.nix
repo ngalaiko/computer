@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 let
   # rg skips hidden files, which the git tool it replaces in <C-g> did not.
   ripgreprc = pkgs.writeText "ripgreprc" ''
@@ -61,11 +61,10 @@ let
   '';
 in
 {
-  # mini.pick and the jj diff source shell out to these; nvim must find them
-  # regardless of PATH.
-  programs.nixvim.extraPackages = with pkgs; [
-    jujutsu
-    ripgrep
+  # Use the same jj as Home Manager for mini.pick and mini.diff.
+  programs.nixvim.extraPackages = [
+    config.programs.jujutsu.package
+    pkgs.ripgrep
   ];
 
   # scoped to nvim; leaves rg in the shell alone
