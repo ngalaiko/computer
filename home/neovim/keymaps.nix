@@ -31,8 +31,10 @@ in
             { command = { "jj", "file", "list", "." } },
             { source = { name = "Files (jj)" } }
           )
-        else
+        elseif vim.fs.root(vim.fn.getcwd(), ".git") ~= nil then
           pick.builtin.files({ tool = "git" })
+        else
+          pick.builtin.files()
         end
       end
     '')
