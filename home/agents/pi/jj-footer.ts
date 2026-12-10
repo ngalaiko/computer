@@ -51,7 +51,7 @@ export default function (pi: ExtensionAPI) {
             );
           const at = await query(
             "@",
-            'local_bookmarks.join(", ") ++ "\\n" ++ change_id.shortest(4) ++ " " ++ commit_id.shortest(4) ++ " " ++ if(empty, "clean", "dirty")',
+            'local_bookmarks.join(", ") ++ "\\n" ++ change_id.shortest(4) ++ " " ++ commit_id.shortest(4)',
           );
           if (at.code === 0) {
             const [bookmarks, ids] = at.stdout.trimEnd().split("\n");
