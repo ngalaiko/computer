@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   enabledServers = lib.pipe config.programs.nixvim.lsp.servers [
     (lib.filterAttrs (name: server: name != "*" && server.enable))
@@ -15,12 +20,22 @@ in
 
   # nvim-lspconfig only ships default configs (cmd/root_markers/filetypes) for
   # `vim.lsp.config`; enabling happens per server below via `vim.lsp.enable`.
-  programs.nixvim.plugins.lspconfig.enable = true;
+  programs.nixvim.plugins.lspconfig = {
+    enable = true;
+    # These root_dir functions bypass root_markers; preserve their precedence.
+    package = pkgs.vimPlugins.nvim-lspconfig.overrideAttrs (old: {
+      postPatch = (old.postPatch or "") + ''
+        substituteInPlace lsp/{eslint,svelte,ts_ls}.lua \
+          --replace-fail "{ '.git' }" "{ '.git', '.jj' }"
+        substituteInPlace lsp/gopls.lua \
+          --replace-fail "vim.fs.root(fname, '.git')" "vim.fs.root(fname, { '.git', '.jj' })"
+        substituteInPlace lsp/rust_analyzer.lua \
+          --replace-fail "vim.fs.find('.git'," "vim.fs.find({ '.git', '.jj' },"
+      '';
+    });
+  };
 
-  # A jj workspace has no .git, so every server rooting on it lands in
-  # single-file mode. Mirror each .git marker with .jj at the same priority
-  # (nested lists are priority tiers). Runs post, once lspconfig's defaults and
-  # the per-server overrides are both in place.
+  # Mirror declarative .git markers at the same priority after server setup.
   programs.nixvim.extraConfigLuaPost = ''
     do
       local function mirror(markers)
