@@ -21,7 +21,9 @@ for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) d
       session_id = ctx.session_id,
       block_id = ctx.block_id,
     })
-    if not process or is_vim(process.foreground) then
+    local foreground = process and process.foreground
+    -- Login can hide the foreground command in directly launched panes.
+    if not foreground or foreground.name == "login" or is_vim(foreground) then
       return false
     end
     for _, ancestor in ipairs(process.ancestors or {}) do
