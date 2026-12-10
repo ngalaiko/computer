@@ -26,16 +26,16 @@ in
 {
   imports = [ inputs.nix-homebrew.darwinModules.nix-homebrew ];
 
-  # trust.json lives outside nix, so write it declaratively each activation.
-  # Runs after the brew-bundle step, so it persists the file for subsequent
-  # switches.
-  home-manager.users."nikita" =
-    { config, lib, ... }:
-    {
-      home.activation.homebrewTrust = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run install -Dm600 ${trust} ${config.home.homeDirectory}/.homebrew/trust.json
-      '';
-    };
+  # Bundle needs the trust file before installing third-party packages.
+  system.activationScripts.homebrew.text =
+    let
+      inherit (config.homebrew) user;
+      inherit (config.users.users.${user}) home;
+    in
+    lib.mkBefore ''
+      /usr/bin/sudo --user=${lib.escapeShellArg user} --set-home \
+        ${lib.getExe' pkgs.coreutils "install"} -Dm600 ${trust} ${lib.escapeShellArg "${home}/.homebrew/trust.json"}
+    '';
 
   # nix-homebrew installs/owns the Homebrew prefix, so the first switch on a
   # fresh Mac bootstraps brew (the nix-darwin `homebrew` block below only
