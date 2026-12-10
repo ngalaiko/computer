@@ -29,6 +29,11 @@ let
       "${config.home.homeDirectory}/.pi/agent/git/github.com/earendil-works/pi-claude-code/src/index.ts"
     ];
   };
+  npm = pkgs.writeShellApplication {
+    name = "npm";
+    runtimeInputs = [ pkgs.nodejs ];
+    text = ''exec ${pkgs.nodejs}/bin/npm "$@"'';
+  };
   settings = pkgs.writeText "pi-settings.json" (
     builtins.toJSON {
       defaultProvider = "openai-codex";
@@ -39,6 +44,7 @@ let
       hideThinkingBlock = true;
       showHardwareCursor = true;
       collapseChangelog = true;
+      npmCommand = [ (lib.getExe npm) ];
       packages = [
         "npm:pi-web-access@0.44.0"
         "git:github.com/earendil-works/pi-claude-code@d5b5e04c314d3452d357174d16d10dda34daa2d2"
