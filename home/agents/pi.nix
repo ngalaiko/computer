@@ -97,13 +97,7 @@ in
         [[ -e "$existing" ]] || existing=/dev/null
         tmp="$(mktemp "$settings_file.XXXXXX")"
         trap 'rm -f -- "$tmp"' EXIT
-        ${lib.getExe pkgs.jq} -s '
-          if length == 0 or .[0] == null or (.[0] | type) != "object" then
-            error("expected Pi settings JSON objects")
-          else
-            (if length == 1 then {} else .[0] end | del(.subagents)) + .[-1]
-          end
-        ' "$existing" ${settings} > "$tmp"
+        ${lib.getExe pkgs.jq} -s -f ${./pi/settings.jq} "$existing" ${settings} > "$tmp"
         mv -f -- "$tmp" "$settings_file"
       )
     fi
