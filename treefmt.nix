@@ -17,6 +17,9 @@
   settings.formatter.statix.priority = 2;
   settings.formatter.nixfmt.priority = 3;
 
+  # Preserve the tagged instruction blocks.
+  settings.formatter.prettier.excludes = [ "home/agents/AGENTS.md" ];
+
   # Keep `case` bodies indented (shfmt's `-ci`); its default de-indents them.
   # List-typed, so this concatenates with the shfmt module's own flags.
   settings.formatter.shfmt.options = [ "-ci" ];
