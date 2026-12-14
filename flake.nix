@@ -87,6 +87,7 @@
         lib.filterAttrs (_: lib.meta.availableOn pkgs.stdenv.hostPlatform) {
           inherit (pkgs)
             assistant-calendar
+            leaf-reader
             obsidian-headless
             vault-sync
             wherenow
