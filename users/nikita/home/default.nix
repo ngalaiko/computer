@@ -8,6 +8,7 @@
     ./mise.nix
     ./neovim
     ./packages.nix
+    ./rex
     ./rust.nix
     ./stinkpot.nix
     ./xdg.nix

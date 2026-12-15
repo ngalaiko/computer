@@ -28,7 +28,7 @@ Pin the candidate for human review only after the task note records the complete
 
 ## Rex panes
 
-Long-running task processes (servers, databases, workers and watchers) run in labeled, minimized floating panes in the adopted tab, without taking focus. Use the installed `development` skill for launch, readiness and shutdown. Record exact process, layer and block IDs, and verify the pane is minimized in the right window. If that cannot be done, report the blocker rather than launching a detached job or substituting a split. Tests, builds and one-off commands use ordinary tools.
+Launch long-running processes with `rex do process_start` anchored to the verified Pi pane. Record the command, working directory, and returned pane IDs. Check service readiness and stop only the verified task-owned pane. If launch times out, inspect before retrying. Tests, builds and one-off commands use ordinary tools.
 
 Anything the operator is meant to inspect opens in a split beside Pi, using the verified Pi block as the anchor. Use a read-only viewer for files and reports and [Leaf for diff review](review.md#human-review). Record and verify each task-owned split. Preserve user-owned panes, the adopted Pi tab and the shared session.
 

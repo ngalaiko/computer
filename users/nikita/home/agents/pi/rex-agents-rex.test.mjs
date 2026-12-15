@@ -45,7 +45,9 @@ test("launch targets the parent block without shell interpolation", async () => 
   );
   const input = JSON.parse(invocation.at(-1));
   assert.deepEqual(input.command, ["/bin/pi", "a b", "$(touch nope)"]);
-  assert.equal(input.parent_block, parent.blockId);
+  assert.equal(input.owner_id, "child");
+  assert.equal(invocation[invocation.indexOf("-b") + 1], parent.blockId);
+  assert.ok(invocation.includes("process_start"));
   assert.ok(invocation.includes("--autostart=false"));
   assert.ok(invocation.includes(parent.server));
 });

@@ -1,7 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { Parent, Pane, Rex } from "./types.ts";
 
@@ -173,15 +172,9 @@ export function createRex(
         parent.sessionId,
         "-b",
         parent.blockId,
-        fileURLToPath(new URL("./launch.lua", import.meta.url)),
+        "process_start",
         "--args",
-        JSON.stringify({
-          parent_block: parent.blockId,
-          child_id: childId,
-          command,
-          cwd,
-          label,
-        }),
+        JSON.stringify({ owner_id: childId, command, cwd, label }),
       ]);
       if (
         !result.window_id ||

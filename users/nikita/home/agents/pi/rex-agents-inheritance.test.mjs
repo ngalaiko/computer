@@ -132,6 +132,7 @@ async function launches(t, { dir, cwd, agentDir }) {
     binary: "/test/rex",
     execute: async (_binary, args) => {
       assert.equal(args[3], "do");
+      assert.equal(args[args.indexOf("--args") - 1], "process_start");
       const input = JSON.parse(args[args.indexOf("--args") + 1]);
       captured.push(input);
       savedBoot = JSON.parse(
