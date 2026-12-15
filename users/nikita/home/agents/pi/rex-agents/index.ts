@@ -2,19 +2,49 @@ import {
   formatSkillsForPrompt,
   getAgentDir,
   getPackageDir,
+  loadProjectContextFiles,
+  parseFrontmatter,
   SessionManager,
   type ExtensionAPI,
   type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isChildProcess, registerChild } from "./child.ts";
 import { createCoordinator } from "./coordinator.ts";
 import { connectChild } from "./transport.ts";
 import { createRecovery } from "./recovery.ts";
-import { buildLaunchCommand, loadConfig, resolvePiCommand } from "./config.ts";
+import {
+  buildLaunchCommand,
+  builtinTools,
+  loadConfig,
+  loadProfiles,
+  resolvePiCommand,
+} from "./config.ts";
 import { createRex } from "./rex.ts";
+import { SELF_PROFILE } from "./types.ts";
+
+function copyDefaults(defaults: {
+  instructions?: string;
+  extensions: string[];
+}) {
+  return {
+    name: SELF_PROFILE,
+    description:
+      "Fresh Pi with the parent's model, thinking, and active built-in tools",
+    systemPrompt: [
+      "You are Pi, a coding assistant. Work on the delegated task without delegating further. Report results and blockers to the parent.",
+      defaults.instructions,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+    tools: [...builtinTools],
+    extensions: defaults.extensions,
+    skills: true,
+  };
+}
 
 async function resolveRexContext() {
   if (!process.env.REX_BLOCK) return;
@@ -40,10 +70,24 @@ export default async function (pi: ExtensionAPI) {
     if (!coordinator) {
       const agentDir = getAgentDir();
       const config = loadConfig(join(agentDir, "rex-agents.json"));
+      const personal = loadProjectContextFiles({
+        cwd: agentDir,
+        agentDir,
+      }).find((file) => dirname(resolve(file.path)) === resolve(agentDir));
+      const guard = join(agentDir, "subagent-extensions", "command-guards.ts");
+      const defaults = {
+        instructions: personal?.content.trim(),
+        extensions: existsSync(guard) ? [guard] : [],
+      };
       const piBinary = resolvePiCommand(getPackageDir());
       coordinator = createCoordinator({
         pi,
-        profiles: new Map(Object.entries(config.profiles)),
+        profiles: loadProfiles(
+          join(agentDir, "subagents"),
+          parseFrontmatter,
+          defaults,
+        ),
+        copyDefaults: copyDefaults(defaults),
         rex: context.rex,
         connectChild,
         recoverChild: createRecovery((cwd, entries) =>
@@ -92,9 +136,9 @@ export default async function (pi: ExtensionAPI) {
     name: "agent_spawn",
     label: "Spawn Rex agent",
     description:
-      "Delegate a self-contained task to a fresh native Pi in a minimized floating pane in this tab. Returns a child ID after acceptance; completion and confirmed pane/process exits arrive automatically. Profiles: explorer, reviewer, worker, small-worker. Specify worker thinking explicitly. No nested delegation or worktrees.",
+      "Delegate a self-contained task to a fresh native Pi in a minimized floating pane. Defaults to a copy of the current model, thinking level, and active built-in tools, without conversation history, extension tools, or MCP. Use a profile name from subagents/*.md for a named role. Specify worker thinking explicitly. Results arrive automatically. No nested delegation or worktrees.",
     parameters: Type.Object({
-      profile: Type.String(),
+      profile: Type.Optional(Type.String()),
       name: Type.Optional(
         Type.String({
           minLength: 1,
@@ -108,8 +152,17 @@ export default async function (pi: ExtensionAPI) {
       thinking: Type.Optional(Type.String()),
     }),
     executionMode: "sequential",
-    execute: async (_id, params) =>
-      result(await (await active()).spawn(params)),
+    execute: async (_id, params, _signal, _update, ctx) => {
+      const parent =
+        params.profile === undefined || params.profile === SELF_PROFILE
+          ? {
+              model: ctx.model && `${ctx.model.provider}/${ctx.model.id}`,
+              thinking: pi.getThinkingLevel(),
+              tools: pi.getActiveTools(),
+            }
+          : undefined;
+      return result(await (await active()).spawn(params, parent));
+    },
   });
   pi.registerTool({
     name: "agent_status",

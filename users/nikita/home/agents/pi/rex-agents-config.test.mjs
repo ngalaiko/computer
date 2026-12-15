@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   loadConfig,
+  loadProfiles,
   buildLaunchCommand,
   resolvePiCommand,
 } from "./rex-agents/config.ts";
@@ -84,21 +85,45 @@ test("Claude launches inherit only the parent PATH in a minimal Rex environment"
   });
 });
 
-test("loads explicit profiles and rejects unknown tool names", (t) => {
+test("Rex options are optional and do not load profiles from JSON", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "rex-config-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "config.json");
-  const input = {
-    version: 1,
-    maxConcurrent: 4,
-    profiles: { explorer: structuredClone(profile) },
-    providerExtensions: {},
+  const defaults = { version: 1, maxConcurrent: 4, providerExtensions: {} };
+  assert.deepEqual(loadConfig(file), defaults);
+  writeFileSync(
+    file,
+    JSON.stringify({ ...defaults, profiles: { explorer: profile } }),
+  );
+  assert.deepEqual(loadConfig(file), defaults);
+  writeFileSync(file, JSON.stringify({ ...defaults, maxConcurrent: 0 }));
+  assert.throws(() => loadConfig(file), /Invalid Rex agent configuration/);
+});
+
+test("Markdown profiles use local instructions and validate their tool lists", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "rex-profiles-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const frontmatter = {
+    description: "Read",
+    model: "provider/model",
+    tools: ["read"],
   };
-  writeFileSync(file, JSON.stringify(input));
-  assert.deepEqual(loadConfig(file), input);
-  input.profiles.explorer.tools = ["not-a-tool"];
-  writeFileSync(file, JSON.stringify(input));
-  assert.throws(() => loadConfig(file), /tool/i);
+  const parse = (body) => ({ frontmatter, body });
+  const defaults = {
+    instructions: "Personal rules",
+    extensions: ["/guard.ts"],
+  };
+  assert.equal(loadProfiles(join(dir, "absent"), parse, defaults).size, 0);
+  writeFileSync(join(dir, "reader.md"), "Read only.");
+  const reader = loadProfiles(dir, parse, defaults).get("reader");
+  assert.equal(reader.systemPrompt, "Personal rules\n\nRead only.");
+  assert.deepEqual(reader.extensions, ["/guard.ts"]);
+  assert.deepEqual(reader.tools, ["read"]);
+  frontmatter.tools = ["agent_spawn"];
+  assert.throws(
+    () => loadProfiles(dir, parse, defaults),
+    /Invalid Rex agent tool list: reader.md/,
+  );
 });
 
 test("native Pi launch preserves read-only tools and loads only selected extensions", () => {
@@ -152,6 +177,19 @@ test("native Pi launch preserves read-only tools and loads only selected extensi
     "/saved/native.jsonl",
   );
   assert.ok(!resumed.includes("--session-id"));
+  const noTools = buildLaunchCommand(
+    { ...profile, tools: [] },
+    { ...bootstrap, tools: [] },
+    { model: profile.model },
+    {
+      agentDir: "/home/test/.pi/agent",
+      pi: "/bin/pi",
+      extension: "/plugin/index.ts",
+      providerExtensions: {},
+    },
+  );
+  assert.ok(noTools.includes("--no-tools"));
+  assert.ok(!noTools.includes("--tools"));
   assert.equal(argv[argv.indexOf("--name") + 1], "Inspect auth flow");
   const encoded = argv.find((arg) => arg.startsWith("PI_REX_AGENT="));
   assert.deepEqual(

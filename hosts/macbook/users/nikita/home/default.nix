@@ -1,6 +1,7 @@
 { lib, pkgs, ... }:
 {
   imports = [
+    ./agents/pi.nix
     ./docker.nix
     ./fish
     ./fonts

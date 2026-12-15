@@ -11,6 +11,7 @@ import {
   existsSync,
   copyFileSync,
   chmodSync,
+  symlinkSync,
 } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
@@ -93,60 +94,16 @@ test(
         copyFileSync(join(realAgentDir, name), join(directory, name));
         chmodSync(join(directory, name), 0o600);
       }
-    const source = JSON.parse(
-      readFileSync(
-        new URL("./subagents/profiles.json", import.meta.url),
-        "utf8",
-      ),
+    symlinkSync(
+      fileURLToPath(new URL("./subagents", import.meta.url)),
+      join(directory, "subagents"),
     );
-    const shared = readFileSync(
-      new URL("../AGENTS.md", import.meta.url),
-      "utf8",
-    );
-    const profiles = Object.fromEntries(
-      Object.entries(source).map(([name, p]) => [
-        name,
-        {
-          ...p,
-          name,
-          tools: p.tools.split(", "),
-          skills: false,
-          extensions: [
-            fileURLToPath(new URL("./command-guards.ts", import.meta.url)),
-          ],
-          systemPrompt:
-            shared +
-            "\n" +
-            readFileSync(
-              new URL(
-                `./subagents/${name === "small-worker" ? "worker" : name}.md`,
-                import.meta.url,
-              ),
-              "utf8",
-            ),
-        },
-      ]),
-    );
-    profiles.explorer.model = model;
     writeFileSync(
       join(directory, "rex-agents.json"),
       JSON.stringify({
         version: 1,
         maxConcurrent: 4,
-        profiles,
-        providerExtensions: {
-          "claude-code": [
-            join(
-              realAgentDir,
-              "git",
-              "github.com",
-              "earendil-works",
-              "pi-claude-code",
-              "src",
-              "index.ts",
-            ),
-          ],
-        },
+        providerExtensions: {},
       }),
       { mode: 0o600 },
     );
@@ -247,11 +204,11 @@ test(
       );
       const before = await json(["session", "inspect", sessionId, "--json"]);
       const child = await control(socket, "agent_spawn", {
-        profile: "explorer",
         name: "Check greeting",
         task: "Remember the word ORCHID. Respond exactly REX_E2E_FIRST.",
-        thinking: "off",
       });
+      assert.equal(child.profile, "self");
+      assert.equal(child.model, model);
       childId = child.id;
       const placed = await json(["session", "inspect", sessionId, "--json"]);
       assert.equal(placed.windows.length, 1);

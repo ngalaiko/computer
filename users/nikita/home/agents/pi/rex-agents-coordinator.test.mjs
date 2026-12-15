@@ -56,7 +56,6 @@ function setup(t, options = {}) {
       },
     },
     launchCommand(p, bootstrap, launchOptions) {
-      assert.equal(p.systemPrompt, "Read only");
       launches.push({
         profile: clone(p),
         bootstrap: clone(bootstrap),
@@ -682,6 +681,69 @@ test("default pane names use a sanitized task summary", async (t) => {
   await c.start(h.ctx);
   const child = await spawn(c, { task: "Inspect\n auth\u001b flow" });
   assert.equal(child.name, "Inspect auth flow");
+});
+
+test("default spawn copies the parent and preserves the snapshot on resume", async (t) => {
+  const h = setup(t);
+  h.deps.copyDefaults = {
+    name: "self",
+    description: "Copy",
+    systemPrompt: "Personal instructions",
+    tools: ["read", "bash", "edit"],
+    extensions: ["guard.ts"],
+    skills: true,
+  };
+  nativeRecovery(h);
+  const c = h.make();
+  await c.start(h.ctx);
+  const child = await c.spawn(
+    { task: "Inspect files" },
+    {
+      model: "parent/current",
+      thinking: "low",
+      tools: ["read", "agent_spawn", "mcp_example"],
+    },
+  );
+  const initial = h.launches[0];
+  assert.equal(child.profile, "self");
+  assert.deepEqual(initial.options, {
+    model: "parent/current",
+    thinking: "low",
+  });
+  assert.deepEqual(initial.bootstrap.tools, ["read"]);
+  assert.equal(initial.bootstrap.systemPrompt, "Personal instructions");
+  assert.deepEqual(initial.profile.extensions, ["guard.ts"]);
+  assert.equal(h.children.get(child.id).commands.length, 1);
+  await c.stop(child.id);
+  c.close();
+  h.deps.copyDefaults.systemPrompt = "New instructions";
+  const next = h.make();
+  await next.start(h.ctx);
+  await next.resume({ id: child.id, message: "Continue" });
+  const resumed = h.launches.at(-1);
+  assert.deepEqual(resumed.bootstrap.tools, initial.bootstrap.tools);
+  assert.equal(resumed.bootstrap.systemPrompt, initial.bootstrap.systemPrompt);
+  assert.equal(resumed.options.model, initial.options.model);
+  assert.equal(resumed.options.thinking, initial.options.thinking);
+});
+
+test("copy overrides model and thinking without re-enabling tools", async (t) => {
+  const h = setup(t);
+  h.deps.copyDefaults = { ...h.profile, name: "self" };
+  const c = h.make();
+  await c.start(h.ctx);
+  await c.spawn(
+    { task: "Answer from context", model: "other/model", thinking: "off" },
+    {
+      thinking: "low",
+      tools: ["agent_spawn"],
+    },
+  );
+  assert.deepEqual(h.launches[0].options, {
+    model: "other/model",
+    thinking: "off",
+  });
+  assert.deepEqual(h.launches[0].bootstrap.tools, []);
 });
 
 test("spawn returns acceptance, not completion, with role and model snapshot", async (t) => {

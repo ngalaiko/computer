@@ -56,7 +56,6 @@ in
     };
 
     taps = [
-      "ahkohd/oyo"
       "jsattler/tap"
       {
         name = "r3dbars/transcripted";
@@ -65,7 +64,6 @@ in
     ];
 
     brews = [
-      "ahkohd/oyo/oy"
       "mole"
       "openssl@3"
       "podman" # nixpkgs podman lacks the machine/vm helpers on darwin

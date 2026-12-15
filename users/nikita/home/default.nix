@@ -1,10 +1,9 @@
 { pkgs, ... }:
 {
   imports = [
-    ./agents
+    ./agents/pi.nix
     ./fish
     ./go.nix
-    ./oyo
     ./jj.nix
     ./mise.nix
     ./neovim

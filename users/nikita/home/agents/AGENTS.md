@@ -15,3 +15,9 @@
 <communication>
     - never send outbound messages to people (email, chat, comments, replies, invites) without the operator's explicit consent for that specific message.
 </communication>
+
+Before launching long-running local development services, read the `development` skill; use clearly labeled, collapsed floating Rex panes. Tests and one-off scripts use ordinary command tools.
+
+For human plan or diff review, run `leaf plan FILE` or `leaf review [SOURCE]` from the Pi shell in Rex. For Jujutsu diffs, export with `jj diff --git` and use `leaf review --patch FILE`. End the turn after opening Leaf; the verdict arrives as a new message when the operator presses `S`.
+
+Feature workflow rules apply only after explicit `/skill:playbook` activation for the task. A verified coordinator resuming that task inherits activation.

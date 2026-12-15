@@ -73,14 +73,7 @@ export default function (pi: ExtensionAPI) {
 
   async function query(ctx: ExtensionContext, force: boolean) {
     try {
-      const args = [
-        "@piquota@",
-        "claude",
-        "codex",
-        "--json",
-        "--timeout",
-        "8000",
-      ];
+      const args = ["@piquota@", "codex", "--json", "--timeout", "8000"];
       if (force) args.push("--force");
       const result = await pi.exec("@node@", args, {
         signal,
@@ -90,34 +83,28 @@ export default function (pi: ExtensionAPI) {
       if (signal.aborted) return;
       if (result.code !== 0) throw new Error("Quota query failed");
       const { providers } = JSON.parse(result.stdout) as Report;
+      const provider = providers.find(({ family }) => family === "codex");
+      if (provider?.note?.startsWith("last known values")) {
+        ctx.ui.setStatus("quota", undefined);
+        return "Codex: usage unavailable (last update failed)";
+      }
       const now = Date.now();
-      const statuses: string[] = [];
-      // Nerd Fonts: cod-sparkle and cod-terminal.
-      const rows = [
-        ["claude", "Claude", "\uec10"],
-        ["codex", "Codex", "\uea85"],
-      ].map(([family, label, icon]) => {
-        const provider = providers.find(
-          (provider) => provider.family === family,
-        );
-        if (provider?.note?.startsWith("last known values"))
-          return `${label}: usage unavailable (last update failed)`;
-        const windows = provider?.windows ?? [];
-        const indicators = windows.flatMap((window) => {
-          const delta = paceDelta(window, now);
-          return delta
-            ? [`${windowLabel(window.id)}${delta > 0 ? "+" : "−"}`]
-            : [];
-        });
-        if (indicators.length) statuses.push(`${icon} ${indicators.join(" ")}`);
-        return `${label}: ${windows.map((window) => formatWindow(window, now)).join(" | ") || "usage unavailable"}`;
+      const windows = provider?.windows ?? [];
+      const indicators = windows.flatMap((window) => {
+        const delta = paceDelta(window, now);
+        return delta
+          ? [`${windowLabel(window.id)}${delta > 0 ? "+" : "−"}`]
+          : [];
       });
-      ctx.ui.setStatus("quota", statuses.join(" · ") || undefined);
-      return rows.join("\n");
+      ctx.ui.setStatus(
+        "quota",
+        indicators.length ? `\uea85 ${indicators.join(" ")}` : undefined,
+      );
+      return `Codex: ${windows.map((window) => formatWindow(window, now)).join(" | ") || "usage unavailable"}`;
     } catch {
       if (signal.aborted) return;
       ctx.ui.setStatus("quota", undefined);
-      return "Claude/Codex usage unavailable";
+      return "Codex usage unavailable";
     }
   }
 
@@ -138,7 +125,7 @@ export default function (pi: ExtensionAPI) {
     controller.abort();
   });
   pi.registerCommand("usage", {
-    description: "Refresh and show Claude and Codex quota details",
+    description: "Refresh and show Codex quota details",
     handler: async (_args, ctx) => {
       if (ctx.mode !== "tui") return;
       const details = await refresh(ctx, true);

@@ -4,6 +4,7 @@ export const CHILD_ENTRY = "rex-agents.child";
 export const TURN_ENTRY = "rex-agents.turn";
 export const IDLE_ENTRY = "rex-agents.idle";
 export const BOOTSTRAP_ENV = "PI_REX_AGENT";
+export const SELF_PROFILE = "self";
 
 export type Identity = {
   childId: string;

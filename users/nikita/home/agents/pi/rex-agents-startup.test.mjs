@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,14 +36,9 @@ try {
 function start(t, { blockId, identityBlock = block } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "pi-rex-startup-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  writeFileSync(
-    join(directory, "rex-agents.json"),
-    JSON.stringify({
-      version: 1,
-      maxConcurrent: 1,
-      profiles: {},
-      providerExtensions: {},
-    }),
+  symlinkSync(
+    fileURLToPath(new URL("./subagents", import.meta.url)),
+    join(directory, "subagents"),
   );
   writeFileSync(
     join(directory, "rex"),
@@ -70,12 +71,16 @@ export default async function (pi) {
   }));
   pi.on("session_start", async () => {
     const tools = pi.getActiveTools().filter(name => ${JSON.stringify(toolNames)}.includes(name));
-    let error;
+    let error, copyError, namedError;
     if (spawn) {
+      try { await spawn("probe", { profile: "small-worker", task: "test", cwd: "relative" }); }
+      catch (failure) { namedError = failure.message; }
       try { await spawn("probe", { profile: "not-configured", task: "test" }); }
       catch (failure) { error = failure.message; }
+      try { await spawn("probe", { task: "test" }, undefined, undefined, { model: undefined }); }
+      catch (failure) { copyError = failure.message; }
     }
-    writeFileSync(${JSON.stringify(result)}, JSON.stringify({ tools, error }));
+    writeFileSync(${JSON.stringify(result)}, JSON.stringify({ tools, error, copyError, namedError }));
   });
 }
 `,
@@ -113,6 +118,11 @@ test(
   (t) => {
     const result = start(t, { blockId: block });
     assert.equal(result.error, "Unknown profile");
+    assert.equal(result.copyError, "Explicit provider/model is required");
+    assert.equal(
+      result.namedError,
+      "cwd must be an existing absolute directory",
+    );
     assert.deepEqual(result.tools, toolNames);
   },
 );

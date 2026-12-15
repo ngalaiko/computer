@@ -1,10 +1,10 @@
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { findExecutable } from "./rex.ts";
 import type { Bootstrap, Profile } from "./types.ts";
-import { BOOTSTRAP_ENV } from "./types.ts";
+import { BOOTSTRAP_ENV, SELF_PROFILE } from "./types.ts";
 
-const builtinTools = new Set([
+export const builtinTools = new Set([
   "read",
   "bash",
   "edit",
@@ -26,61 +26,126 @@ const thinking = new Set([
 export type Config = {
   version: 1;
   maxConcurrent: number;
-  profiles: Record<string, Profile>;
   providerExtensions: Record<string, string[]>;
 };
 const paths = (value: unknown): value is string[] =>
   Array.isArray(value) &&
   value.every((p) => typeof p === "string" && isAbsolute(p));
 
+function missing(error: unknown) {
+  return (error as NodeJS.ErrnoException)?.code === "ENOENT";
+}
+
 export function loadConfig(file: string): Config {
-  const source = readFileSync(file, "utf8");
+  let source: string;
+  try {
+    source = readFileSync(file, "utf8");
+  } catch (error) {
+    if (missing(error))
+      return { version: 1, maxConcurrent: 4, providerExtensions: {} };
+    throw error;
+  }
   if (Buffer.byteLength(source) > 1024 * 1024)
     throw new Error("Rex agent config is too large");
   const config = JSON.parse(source);
   if (
+    !config ||
     config.version !== 1 ||
     !Number.isSafeInteger(config.maxConcurrent) ||
     config.maxConcurrent < 1 ||
     config.maxConcurrent > 32 ||
-    !config.profiles ||
-    typeof config.profiles !== "object" ||
-    Array.isArray(config.profiles) ||
     !config.providerExtensions ||
     typeof config.providerExtensions !== "object" ||
     Array.isArray(config.providerExtensions)
   )
     throw new Error("Invalid Rex agent configuration");
-  for (const [name, p] of Object.entries(config.profiles) as [
-    string,
-    Profile,
-  ][]) {
-    if (
-      !p ||
-      name !== p.name ||
-      !/^[a-z][a-z0-9-]{0,63}$/.test(name) ||
-      typeof p.description !== "string" ||
-      typeof p.model !== "string" ||
-      !/^[^/\s]+\/\S+$/.test(p.model) ||
-      typeof p.systemPrompt !== "string" ||
-      Buffer.byteLength(p.systemPrompt) > 32768 ||
-      typeof p.skills !== "boolean" ||
-      !paths(p.extensions) ||
-      (p.thinking !== undefined && !thinking.has(p.thinking))
-    )
-      throw new Error(`Invalid Rex agent profile: ${name}`);
-    if (
-      !Array.isArray(p.tools) ||
-      !p.tools.length ||
-      p.tools.some((t) => !builtinTools.has(t)) ||
-      new Set(p.tools).size !== p.tools.length
-    )
-      throw new Error(`Invalid Rex agent tool list: ${name}`);
-  }
   for (const value of Object.values(config.providerExtensions))
     if (!paths(value))
       throw new Error("Provider extensions must be absolute paths");
-  return config;
+  return {
+    version: config.version,
+    maxConcurrent: config.maxConcurrent,
+    providerExtensions: config.providerExtensions,
+  };
+}
+
+export function loadProfiles(
+  dir: string,
+  parseFrontmatter: (source: string) => {
+    frontmatter: Record<string, unknown>;
+    body: string;
+  },
+  defaults: { instructions?: string; extensions: string[] },
+): Map<string, Profile> {
+  const profiles = new Map<string, Profile>();
+  let files: string[];
+  try {
+    files = readdirSync(dir);
+  } catch (error) {
+    if (missing(error)) return profiles;
+    throw error;
+  }
+  for (const file of files.sort()) {
+    if (!file.endsWith(".md")) continue;
+    const path = join(dir, file);
+    const stat = statSync(path);
+    if (!stat.isFile()) continue;
+    const name = file.slice(0, -3);
+    const invalid = () => new Error(`Invalid Rex agent profile: ${file}`);
+    if (
+      name === SELF_PROFILE ||
+      !/^[a-z][a-z0-9-]{0,63}$/.test(name) ||
+      stat.size > 64 * 1024
+    )
+      throw invalid();
+    let parsed: ReturnType<typeof parseFrontmatter>;
+    try {
+      parsed = parseFrontmatter(readFileSync(path, "utf8"));
+    } catch {
+      throw invalid();
+    }
+    const { frontmatter, body } = parsed;
+    const {
+      description,
+      model,
+      tools,
+      thinking: effort,
+      skills = true,
+    } = frontmatter;
+    const systemPrompt = [defaults.instructions, body]
+      .filter(Boolean)
+      .join("\n\n");
+    if (
+      typeof description !== "string" ||
+      !description.trim() ||
+      typeof model !== "string" ||
+      !/^[^/\s]+\/\S+$/.test(model) ||
+      !body.trim() ||
+      Buffer.byteLength(systemPrompt) > 32768 ||
+      typeof skills !== "boolean" ||
+      (effort !== undefined &&
+        (typeof effort !== "string" || !thinking.has(effort)))
+    )
+      throw invalid();
+    if (
+      !Array.isArray(tools) ||
+      !tools.length ||
+      tools.some((tool) => !builtinTools.has(tool)) ||
+      new Set(tools).size !== tools.length
+    )
+      throw new Error(`Invalid Rex agent tool list: ${file}`);
+    profiles.set(name, {
+      name,
+      description,
+      model,
+      thinking: effort,
+      tools,
+      systemPrompt,
+      skills,
+      extensions: [...defaults.extensions],
+    });
+  }
+  return profiles;
 }
 
 export function resolvePiCommand(
@@ -167,8 +232,9 @@ export function buildLaunchCommand(
     provider,
     "--model",
     model,
-    "--tools",
-    profile.tools.join(","),
+    ...(profile.tools.length
+      ? ["--tools", profile.tools.join(",")]
+      : ["--no-tools"]),
     "--name",
     bootstrap.name ?? `Agent ${bootstrap.childId.slice(0, 8)}`,
     ...(options.thinking ? ["--thinking", options.thinking] : []),

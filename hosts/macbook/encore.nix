@@ -8,7 +8,7 @@ _: {
 
     casks = [
       "1password"
-      "claude" # Anthropic's Claude desktop app; hosts the Claude Code desktop experience
+      "claude"
       "discord"
       "linear"
       "notion"

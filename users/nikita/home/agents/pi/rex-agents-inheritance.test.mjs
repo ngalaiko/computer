@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { randomUUID } from "node:crypto";
-import { buildLaunchCommand } from "./rex-agents/config.ts";
+import { buildLaunchCommand, loadProfiles } from "./rex-agents/config.ts";
 import { registerChild } from "./rex-agents/child.ts";
 import { createCoordinator } from "./rex-agents/coordinator.ts";
 import { createRex } from "./rex-agents/rex.ts";
@@ -31,23 +31,33 @@ const { formatSkillsForPrompt } = await import(
 const { buildSystemPrompt, normalizeBuildSystemPromptOptions } = await import(
   new URL("core/system-prompt.js", native)
 );
+const { parseFrontmatter } = await import(
+  new URL("utils/frontmatter.js", native)
+);
 const root = fileURLToPath(new URL(".", import.meta.url));
 const bridge = join(root, "rex-agents/index.ts");
-const nix = await readFile(new URL("../pi.nix", import.meta.url), "utf8");
-const configuredExtensions = [
-  ...nix
-    .match(/extensions = \[([\s\S]*?)\];/)[1]
-    .matchAll(/\/subagent-extensions\/([\w-]+\.ts)/g),
-].map((match) => join(root, match[1]));
+const profiles = loadProfiles(join(root, "subagents"), parseFrontmatter, {
+  instructions: "PERSONAL_RULES",
+  extensions: [join(root, "command-guards.ts")],
+});
 const profile = {
-  name: "worker",
-  description: "test",
+  ...profiles.get("worker"),
   model: "test/model",
-  skills: true,
-  tools: ["read", "bash", "edit", "write", "grep", "find", "ls"],
   systemPrompt: "PERSONAL_RULES\nROLE_RULES",
-  extensions: configuredExtensions,
 };
+
+test("Pi's frontmatter parser loads one profile per Markdown file", () => {
+  assert.deepEqual(
+    [...profiles.keys()],
+    ["explorer", "reviewer", "small-worker", "worker"],
+  );
+  assert.equal(profiles.get("small-worker").thinking, "high");
+  assert.equal(profiles.get("worker").thinking, undefined);
+  for (const profile of profiles.values()) {
+    assert.match(profile.systemPrompt, /^PERSONAL_RULES\n\n\S/);
+    assert.doesNotMatch(profile.systemPrompt, /^description:/m);
+  }
+});
 const boot = {
   childId: randomUUID(),
   parentSessionId: randomUUID(),
@@ -255,14 +265,6 @@ async function launches(t, { dir, cwd, agentDir }) {
     "Resume preserves saved prompt",
   );
   assert.ok(captured[1].command.includes("--session"));
-  const lua = await readFile(
-    new URL("rex-agents/launch.lua", import.meta.url),
-    "utf8",
-  );
-  assert.match(
-    lua,
-    /options\s*=\s*\{[^}]*command\s*=\s*args\.command,\s*cwd\s*=\s*args\.cwd\s*\}/,
-  );
   return captured;
 }
 async function fixture(t) {

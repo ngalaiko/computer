@@ -7,7 +7,6 @@ let
       url = "https://registry.npmjs.org/@j3pf/piquota/-/piquota-${finalAttrs.version}.tgz";
       hash = "sha256-FywmfS4z5zqeoRbssQavT8bORCHpRhwEwOIyEmbXuNo=";
     };
-    patches = [ ./claude-keychain.patch ];
     dontBuild = true;
     installPhase = ''
       mkdir -p "$out"

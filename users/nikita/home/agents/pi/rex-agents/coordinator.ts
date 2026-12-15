@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
-import { ENTRY, VERSION } from "./types.ts";
+import { ENTRY, SELF_PROFILE, VERSION } from "./types.ts";
 import type {
   Bootstrap,
   ChildClient,
@@ -46,6 +46,7 @@ export type Dependencies = {
     ): void;
   };
   profiles: Map<string, Profile>;
+  copyDefaults?: Omit<Profile, "model" | "thinking">;
   rex: Rex;
   connectChild(input: {
     socketPath: string;
@@ -778,29 +779,45 @@ export function createCoordinator(deps: Dependencies) {
         throw error;
       }
     },
-    spawn(input: {
-      profile: string;
-      task: string;
-      name?: string;
-      cwd?: string;
-      model?: string;
-      thinking?: string;
-    }) {
+    spawn(
+      input: {
+        profile?: string;
+        task: string;
+        name?: string;
+        cwd?: string;
+        model?: string;
+        thinking?: string;
+      },
+      parent?: { model?: string; thinking: string; tools: string[] },
+    ) {
       return enqueue(async (g) => {
         const context = active(g);
-        const configured = deps.profiles.get(input.profile);
+        const profileName = input.profile ?? SELF_PROFILE;
+        const copy = profileName === SELF_PROFILE;
+        const named = deps.profiles.get(profileName);
+        const configured = copy ? deps.copyDefaults : named;
         if (!configured) throw new Error("Unknown profile");
+        if (copy && !parent)
+          throw new Error("Parent configuration is unavailable");
         if (!input.task?.trim()) throw new Error("Task is required");
         const cwd = input.cwd ?? context.cwd;
         if (!isAbsolute(cwd) || !(await stat(cwd)).isDirectory())
           throw new Error("cwd must be an existing absolute directory");
         active(g);
         capacity();
-        const profile = structuredClone(configured);
-        const model = input.model ?? profile.model;
-        if (!/^[^/]+\/.+/.test(model))
+        const inherited = copy ? parent : named;
+        const model = input.model ?? inherited?.model;
+        if (!model || !/^[^/]+\/.+/.test(model))
           throw new Error("Explicit provider/model is required");
-        const thinking = input.thinking ?? profile.thinking;
+        const thinking = input.thinking ?? inherited?.thinking;
+        const profile: Profile = {
+          ...configured,
+          model,
+          thinking,
+          tools: copy
+            ? configured.tools.filter((tool) => parent?.tools.includes(tool))
+            : configured.tools,
+        };
         const identity = {
           childId: randomUUID(),
           childSessionId: randomUUID(),
@@ -825,7 +842,7 @@ export function createCoordinator(deps: Dependencies) {
           socketPath: `/tmp/pi-rex-${identity.childId}.sock`,
           parent: structuredClone(deps.parent),
           origin: context.sessionManager.getLeafId(),
-          profile: input.profile,
+          profile: profileName,
           profileSnapshot: structuredClone(profile),
           cwd,
           model,
@@ -852,7 +869,10 @@ export function createCoordinator(deps: Dependencies) {
         }
         if (!record.sessionFile)
           throw new Error("Child has no saved native session");
-        const configured = deps.profiles.get(record.profile);
+        const configured =
+          record.profile === SELF_PROFILE
+            ? deps.copyDefaults
+            : deps.profiles.get(record.profile);
         if (!configured) throw new Error("Child profile is no longer enabled");
         if (record.tools.some((tool) => !configured.tools.includes(tool)))
           throw new Error("Current profile no longer permits the saved tools");

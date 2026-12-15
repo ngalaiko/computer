@@ -49,10 +49,10 @@ I use [Rex](https://www.superlogical.com/rex/docs) and [Tailscale](https://tails
 work seamlessly across both machines, with local and remote terminal sessions
 in the same app.
 
-## Amp
+## Agents
 
-I use [Amp](https://ampcode.com) as both a personal agent and a coding agent,
-with exe.dev providing remote runners that keep working independently of my Mac.
+[Pi](users/nikita/home/agents/pi/README.md) is my default coding agent on the Mac.
+[Amp](https://ampcode.com) runs personal agents on exe.dev.
 
 ## Obsidian
 

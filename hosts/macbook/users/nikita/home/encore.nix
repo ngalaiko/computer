@@ -78,9 +78,8 @@ in
     inputs.dash0-cli.packages.${pkgs.stdenv.hostPlatform.system}.dash0
   ];
 
-  agents.skills.encore-service = "${inputs.encore-agents-setup}/skills/encore-service";
-
   agents.pi = {
+    skills.encore-service = "${inputs.encore-agents-setup}/skills/encore-service";
     mcpServers = {
       cloudflare.url = "https://mcp.cloudflare.com/mcp";
       dash0.url = "https://api.europe-west4.gcp.dash0.com/mcp";
@@ -88,14 +87,6 @@ in
       plain.url = "https://mcp.plain.com/mcp";
       paper.url = "http://127.0.0.1:29979/mcp";
     };
-  };
-
-  programs.claude-code = {
-    mcpServers.plain = {
-      type = "http";
-      url = "https://mcp.plain.com/mcp";
-    };
-    settings.enabledPlugins."dash0@claude-plugins-official" = true;
   };
 
   programs.encore = {
