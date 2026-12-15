@@ -8,7 +8,7 @@ final: prev: {
   };
 
   assistant-calendar = final.callPackage ./packages/assistant-calendar { };
-  leaf-reader = final.callPackage ./packages/leaf-reader { };
+  leaf-reader = inputs.leaf.packages.${final.stdenv.hostPlatform.system}.leaf;
   obsidian-headless = final.callPackage ./packages/obsidian-headless { };
   vault-sync = final.callPackage ./packages/vault-sync { };
   wherenow = final.callPackage ./packages/wherenow { };

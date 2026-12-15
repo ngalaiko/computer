@@ -22,6 +22,7 @@
         "dash0-cli": "dash0-cli",
         "encore": "encore",
         "home-manager": "home-manager",
+        "leaf": "leaf",
         "mattpocock-skills": "mattpocock-skills",
         "nix-darwin": "nix-darwin",
         "nix-homebrew": "nix-homebrew",
@@ -160,6 +161,28 @@
         "owner": "nix-community",
         "ref": "release-26.05",
         "repo": "home-manager",
+        "type": "github"
+      }
+    },
+    "leaf": {
+      "inputs": {
+        "nixpkgs": [
+          "computer",
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797099011,
+        "narHash": "sha256-WSS0zgm12pLhmR0FFwlqHiri8GqJgOdU2nS/botGpSQ=",
+        "owner": "DeepanshuMishraa",
+        "repo": "leaf",
+        "rev": "7c7d1ff4740ec552ddd636fe590c6bad30762622",
+        "type": "github"
+      },
+      "original": {
+        "owner": "DeepanshuMishraa",
+        "ref": "v0.21.2",
+        "repo": "leaf",
         "type": "github"
       }
     },

@@ -42,6 +42,10 @@
       url = "git+https://tangled.org/oppi.li/stinkpot";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    leaf = {
+      url = "github:DeepanshuMishraa/leaf/v0.21.2";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
     rex-navigator-nvim = {
       url = "github:baggiponte/rex-navigator.nvim/f119e181a27030efda5a167e46fb58de4201ccbe";
       flake = false;
@@ -91,12 +95,13 @@
         lib.filterAttrs (_: lib.meta.availableOn pkgs.stdenv.hostPlatform) {
           inherit (pkgs)
             assistant-calendar
-            leaf-reader
             obsidian-headless
             vault-sync
             wherenow
             ;
-        };
+        }
+        # Leaf needs unstable's Rust, which is unavailable on Intel Macs.
+        // lib.optionalAttrs (system != "x86_64-darwin") { inherit (pkgs) leaf-reader; };
 
       treefmtFor =
         system: inputs.treefmt-nix.lib.evalModule nixpkgs.legacyPackages.${system} ./treefmt.nix;
