@@ -1,14 +1,14 @@
 {
   config,
+  inputs,
   lib,
-  pkgs,
   ...
 }:
 {
   xdg.configFile = {
     "rex/init.lua".text = ''
       require("keymaps")
-      dofile("${pkgs.rex-navigator-nvim}/rex/navigator.lua").setup()
+      dofile("${inputs.rex-navigator-nvim}/rex/navigator.lua").setup()
     '';
     "rex/keymaps.lua".source = ./keymaps.lua;
   };

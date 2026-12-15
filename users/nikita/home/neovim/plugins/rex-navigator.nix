@@ -1,7 +1,13 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 {
   programs.nixvim = {
-    extraPlugins = [ pkgs.rex-navigator-nvim ];
+    extraPlugins = [
+      (pkgs.vimUtils.buildVimPlugin {
+        pname = "rex-navigator.nvim";
+        version = "0.1.1";
+        src = inputs.rex-navigator-nvim;
+      })
+    ];
     extraConfigLua = ''
       local navigator = require("rex-navigator")
       navigator.setup()

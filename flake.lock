@@ -229,6 +229,23 @@
         "type": "github"
       }
     },
+    "rex-navigator-nvim": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797287474,
+        "narHash": "sha256-P+4IDFWcKsQe/UGX/eZqBAjQaodAtI7gqwHwYA4Xu+E=",
+        "owner": "baggiponte",
+        "repo": "rex-navigator.nvim",
+        "rev": "f119e181a27030efda5a167e46fb58de4201ccbe",
+        "type": "github"
+      },
+      "original": {
+        "owner": "baggiponte",
+        "repo": "rex-navigator.nvim",
+        "rev": "f119e181a27030efda5a167e46fb58de4201ccbe",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "dash0-cli": "dash0-cli",
@@ -240,6 +257,7 @@
         "nixpkgs": "nixpkgs",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "nixvim": "nixvim",
+        "rex-navigator-nvim": "rex-navigator-nvim",
         "stinkpot": "stinkpot",
         "treefmt-nix": "treefmt-nix"
       }
