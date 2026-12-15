@@ -16,7 +16,10 @@ in
     '')
   ];
 
-  xdg.configFile."rex/init.lua".source = ./init.lua;
+  xdg.configFile."rex/init.lua".text = ''
+    ${builtins.readFile ./init.lua}
+    dofile("${pkgs.rex-navigator-nvim}/rex/navigator.lua").setup()
+  '';
 
   targets.darwin.defaults."com.superlogical.rex"."Workspace.terminalStartupCommand" =
     "/etc/profiles/per-user/${config.home.username}/bin/fish";

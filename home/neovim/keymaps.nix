@@ -13,8 +13,6 @@ let
   };
 in
 {
-  programs.nixvim.extraConfigLua = builtins.readFile ./rex-navigator.lua;
-
   programs.nixvim.keymaps = [
     # trouble
     (key "n" "<space>q" "<cmd>Trouble diagnostics toggle<CR>")
