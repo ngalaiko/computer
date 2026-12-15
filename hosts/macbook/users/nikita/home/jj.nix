@@ -1,6 +1,6 @@
 { pkgs, ... }:
 let
-  # jj's ssh signing backend (see ../../../home/jj.nix) invokes ssh-keygen and
+  # jj's ssh signing backend (see the shared home/jj.nix) invokes ssh-keygen and
   # expects a private key file, but the Secretive key lives only in the Secure
   # Enclave and is reachable solely through its ssh-agent. Wrap ssh-keygen to
   # add -U (sign with the agent-held key matching the public key) so jj still
@@ -19,7 +19,7 @@ in
   programs.jujutsu.settings.ui.merge-editor = "smerge";
 
   # The signing key path (~/.ssh/id_ed25519.pub) is set in the shared config
-  # (../../../home/jj.nix). On this Mac only the public half sits on disk; the
+  # (home/jj.nix). On this Mac only the public half sits on disk; the
   # private key is sealed in the Secure Enclave and reachable solely through
   # Secretive's ssh-agent (SSH_AUTH_SOCK, set in home/ssh.nix). The key was
   # created in the Secretive GUI with "Authenticate before use" OFF so signing

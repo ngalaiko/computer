@@ -11,6 +11,7 @@
     ./system.nix
     ./docker.nix
     ./homebrew.nix
+    ./users
   ];
 
   nixpkgs.hostPlatform = "aarch64-darwin";
@@ -22,7 +23,6 @@
       "claude-code"
       "amp-cli"
     ];
-  system.primaryUser = "nikita";
   system.stateVersion = 6;
 
   environment.systemPackages = [
@@ -30,7 +30,6 @@
     pkgs.mas
   ];
 
-  users.users."nikita".home = "/Users/nikita";
   # bare `darwin-rebuild switch` builds the host flake, encore included.
   environment.etc."nix-darwin/flake.nix".source =
     "/Users/nikita/Developer/ngalaiko/computer/hosts/macbook/flake.nix";
@@ -39,10 +38,6 @@
     useUserPackages = true;
     backupFileExtension = "backup";
     extraSpecialArgs = { inherit inputs; };
-    users."nikita".imports = [
-      ../../home
-      ./home
-    ];
   };
 
   nix.settings = {
@@ -50,14 +45,9 @@
       "nix-command"
       "flakes"
     ];
-    trusted-users = [
-      "root"
-      "nikita"
-    ];
+    trusted-users = [ "root" ];
     builders-use-substitutes = true;
   };
 
   nix.linux-builder.enable = false;
-
-  programs.fish.enable = true;
 }

@@ -4,7 +4,9 @@ My Mac and an [exe.dev](https://exe.dev) cloud machine, configured with Nix.
 
 ## Home Manager
 
-All my tools and dotfiles live in [`home`](home), shared across both machines.
+[`users/nikita/home`](users/nikita/home) is Nikita's shared Home Manager config.
+Each host's `users/nikita/home/` mirrors that layout and contains only overrides.
+Amp and Dasha are local to [`hosts/exedev/users`](hosts/exedev/users).
 
 ## MacBook
 

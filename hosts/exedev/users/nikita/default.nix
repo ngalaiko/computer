@@ -11,8 +11,6 @@ in
 
   exedev.image.workingDir = home;
 
-  nix.settings.trusted-users = [ name ];
-
   # the whole home, so nothing hand-made is lost on recreation; home-manager
   # re-links the dotfiles over the restored copies.
   exedev.backup.paths = [ home ];
@@ -21,8 +19,6 @@ in
   services.ingress.tenants.nikita = {
     upstreamPort = 8082;
   };
-
-  programs.fish.enable = true;
 
   users.users.${name} = {
     uid = 1000;
@@ -41,8 +37,5 @@ in
     after = [ "backup-restore.service" ];
   };
 
-  home-manager.users.${name} = {
-    imports = [ ../../../../home ];
-    programs.fish.interactiveShellInit = "set --global prompt_host exedev";
-  };
+  home-manager.users.${name}.imports = [ ./home ];
 }

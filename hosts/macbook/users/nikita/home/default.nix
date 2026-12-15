@@ -1,13 +1,12 @@
 { lib, pkgs, ... }:
 {
   imports = [
-    ./brew.nix
     ./docker.nix
+    ./fish
     ./fonts
     ./jj.nix
     ./ledger.nix
-    ./neovim.nix
-    ./nix-paths.nix
+    ./neovim
     ./packages.nix
     ./rex
     ./ssh.nix
@@ -20,6 +19,4 @@
       run ${pkgs.duti}/bin/duti -s md.obsidian net.daringfireball.markdown all
     fi
   '';
-
-  programs.fish.interactiveShellInit = "set --global prompt_host macbook";
 }

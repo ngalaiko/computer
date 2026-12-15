@@ -16,7 +16,6 @@ let
 in
 {
   users.users.nikita.packages = [ finance-permissions ];
-  home-manager.users.nikita.home.sessionVariables.LEDGER_FILE = "${finance}/main.ledger";
 
   systemd.services.finance-permissions = {
     wantedBy = [ "multi-user.target" ];

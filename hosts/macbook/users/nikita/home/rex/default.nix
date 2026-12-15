@@ -17,7 +17,7 @@ in
   ];
 
   xdg.configFile."rex/init.lua".text = ''
-    ${builtins.readFile ./init.lua}
+    ${builtins.readFile ./keymaps.lua}
     dofile("${pkgs.rex-navigator-nvim}/rex/navigator.lua").setup()
   '';
 
