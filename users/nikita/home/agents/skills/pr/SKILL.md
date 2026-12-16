@@ -1,6 +1,6 @@
 ---
 name: pr
-description: Draft or update a pull request body, or summarize a change for the playbook's human review. Explain what changed at the system level, including API contracts, database changes, and migration.
+description: Draft or update a pull request body, or summarize a change for human review. Explain what changed at the system level, including API contracts, database changes, and migration.
 ---
 
 # PR and review summaries

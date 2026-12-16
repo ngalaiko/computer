@@ -65,7 +65,6 @@ in
     // lib.genAttrs [
       "dispatch"
       "jujutsu"
-      "playbook"
       "pr"
       "rex"
     ] (name: ./skills + "/${name}");

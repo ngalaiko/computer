@@ -428,7 +428,7 @@ const skill = (name, scope = "user", disableModelInvocation = false) => ({
 });
 test("child catalog retains native explicit-only skill flags", async () => {
   const skills = [
-    skill("playbook", "user", true),
+    skill("dispatch", "user", true),
     skill("tdd"),
     skill("project-skill", "project"),
     skill("cli-skill", "temporary"),
@@ -442,7 +442,7 @@ test("child catalog retains native explicit-only skill flags", async () => {
   const result = await prompt(launch("/agent"), options);
   for (const text of Object.values(result)) {
     assert.ok(text.endsWith(formatSkillsForPrompt(skills, "read")));
-    assert.ok(!text.includes("<name>playbook</name>"));
+    assert.ok(!text.includes("<name>dispatch</name>"));
     assert.ok(!text.includes("<name>explicit</name>"));
     assert.ok(text.includes("<name>tdd</name>"));
     assert.ok(text.includes("<name>project-skill</name>"));

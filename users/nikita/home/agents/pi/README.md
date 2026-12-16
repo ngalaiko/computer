@@ -14,7 +14,6 @@ On-pace and unavailable windows are omitted. It refreshes every two minutes.
 It uses your Pi login; the Codex CLI is not required.
 
 - [`/skill:dispatch`](../skills/dispatch/SKILL.md) coordinates local work from the current Rex session. Start Pi with `pi --model openai-codex/gpt-6.3-astra --thinking high` for planning. Approve the plan in Leaf, then use `show T1` or `accept T1`. Workers have dedicated sessions and JJ workspaces. No publishing.
-- [`/skill:playbook`](../skills/playbook/SKILL.md) is explicit-only. It adopts the current Rex tab for one task, uses JJ workspaces, and runs review, publication and cleanup through the native CLIs.
 - Rex's `process_start` action runs dev services and subagents in minimized floating panes without taking focus. Panes close when the process exits, except on quick failure.
 - Leaf opens plans and diffs beside Pi in Rex without blocking. Press `S` to send the verdict as a new Pi message.
 
