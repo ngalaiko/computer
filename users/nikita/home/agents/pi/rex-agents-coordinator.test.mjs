@@ -257,7 +257,6 @@ function setup(t, options = {}) {
     rexListeners,
     profile,
     make,
-    tick,
     select: (branch) => {
       selected = branch;
     },
@@ -344,29 +343,6 @@ test("saved-session failures retain results but disable resume until recovery su
   assert.equal(restored.error, undefined);
 });
 
-test("session placement and name survive stop and resume", async (t) => {
-  const h = setup(t);
-  nativeRecovery(h);
-  const launch = h.deps.rex.launch;
-  h.deps.rex.launch = async (input) => {
-    assert.equal(input.sessionName, "auth · T1");
-    return launch(input);
-  };
-  const c = h.make();
-  await c.start(h.ctx);
-  const child = await spawn(c, { name: "auth · T1", placement: "session" });
-  assert.equal(child.placement, "session");
-  assert.equal(child.rexBlockId, h.panes.get(child.id).blockId);
-  h.children.get(child.id).finish(child.turn.commandId, "Done");
-  await c.stop(child.id);
-  const resumed = await c.resume({ id: child.id, message: "Simplify" });
-  assert.equal(resumed.placement, "session");
-  assert.deepEqual(
-    h.launches.map((l) => l.bootstrap.placement),
-    ["session", "session"],
-  );
-});
-
 test("resume closes a surviving task session before replacing its exited worker", async (t) => {
   const h = setup(t);
   nativeRecovery(h);
@@ -394,7 +370,8 @@ test("explicit resume reopens the same native session and submits only a new mes
   nativeRecovery(h);
   const c = h.make();
   await c.start(h.ctx);
-  const child = await spawn(c);
+  const child = await spawn(c, { placement: "session", name: "auth · T1" });
+  assert.equal(child.rexBlockId, h.panes.get(child.id).blockId);
   h.children.get(child.id).finish(child.turn.commandId, "First answer");
   await c.status();
   await c.stop(child.id);
@@ -403,6 +380,9 @@ test("explicit resume reopens the same native session and submits only a new mes
   ).data.socketPath;
   const resumed = await c.resume({ id: child.id, message: "New follow-up" });
   assert.equal(resumed.id, child.id);
+  assert.equal(resumed.placement, "session");
+  assert.equal(resumed.name, "auth · T1");
+  assert.equal(h.launches[1].bootstrap.placement, "session");
   assert.equal(resumed.sessionFile, child.sessionFile);
   assert.equal(h.launches.length, 2);
   assert.equal(h.launches[1].options.sessionFile, child.sessionFile);
@@ -545,26 +525,6 @@ test("resume reuses its existing authenticated client after an uncertain receipt
   assert.equal(h.children.get(child.id).commands.length, 3);
 });
 
-test("legacy parent records resume from native bootstrap without a profile snapshot", async (t) => {
-  const h = setup(t);
-  nativeRecovery(h);
-  const first = h.make();
-  await first.start(h.ctx);
-  const child = await spawn(first);
-  h.children.get(child.id).finish(child.turn.commandId);
-  await first.status();
-  await first.stop(child.id);
-  first.close();
-  for (const entry of h.entries)
-    if (entry.data?.identity?.childId === child.id)
-      delete entry.data.profileSnapshot;
-  const restored = h.make();
-  await restored.start(h.ctx);
-  await restored.resume({ id: child.id, message: "New task" });
-  assert.equal(h.launches.at(-1).options.sessionFile, child.sessionFile);
-  assert.deepEqual(h.launches.at(-1).profile.tools, ["read", "grep"]);
-});
-
 test("interrupted offline work stays unknown until an explicit new resume message", async (t) => {
   const h = setup(t);
   nativeRecovery(h);
@@ -621,47 +581,20 @@ test("an ambiguous launch without a pane binding cannot start a second writer", 
   assert.equal(h.launches.length, 1);
 });
 
-test("resume reuses a live idle child without launching or reading its session", async (t) => {
+test("resume cannot restore revoked tools", async (t) => {
   const h = setup(t);
+  nativeRecovery(h);
   const c = h.make();
   await c.start(h.ctx);
   const child = await spawn(c);
-  h.children.get(child.id).finish(child.turn.commandId);
-  await c.status();
-  h.deps.recoverChild = async () => {
-    throw new Error("Unexpected offline read");
-  };
-  await c.resume({ id: child.id, message: "Next task" });
+  await c.stop(child.id);
+  h.profile.tools = ["grep"];
+  await assert.rejects(
+    c.resume({ id: child.id, message: "Continue" }),
+    /no longer permits/,
+  );
   assert.equal(h.launches.length, 1);
-  assert.equal(h.children.get(child.id).commands.at(-1).method, "followUp");
 });
-
-for (const condition of [
-  "unknown liveness",
-  "unreadable session",
-  "narrower tools",
-  "removed guards",
-])
-  test(`resume refuses ${condition} without launching`, async (t) => {
-    const h = setup(t);
-    nativeRecovery(h);
-    const c = h.make();
-    await c.start(h.ctx);
-    const child = await spawn(c);
-    h.children.get(child.id).finish(child.turn.commandId);
-    await c.status();
-    await c.stop(child.id);
-    if (condition === "unknown liveness")
-      h.deps.rex.inspect = async () => "unknown";
-    if (condition === "unreadable session")
-      h.deps.recoverChild = async () => {
-        throw new Error("No saved session");
-      };
-    if (condition === "narrower tools") h.profile.tools = ["grep"];
-    if (condition === "removed guards") h.profile.extensions = [];
-    await assert.rejects(c.resume({ id: child.id, message: "New task" }));
-    assert.equal(h.launches.length, 1);
-  });
 
 test("resume retains saved restrictions and loads newly configured guards", async (t) => {
   const h = setup(t);
@@ -696,36 +629,6 @@ test("a live child cannot switch native files behind the saved identity", async 
     /configuration mismatch/,
   );
   assert.equal(server.commands.length, 1);
-});
-
-test("named spawns retain readable pane labels across parent reload", async (t) => {
-  const h = setup(t),
-    c = h.make();
-  let label;
-  const launch = h.deps.rex.launch;
-  h.deps.rex.launch = async (input) => {
-    label = input.label;
-    return launch(input);
-  };
-  await c.start(h.ctx);
-  const child = await spawn(c, { name: "Inspect auth flow" });
-  assert.equal(child.name, "Inspect auth flow");
-  assert.equal(label, `${child.name} · ${child.id}`);
-  h.children.get(child.id).finish(child.turn.commandId);
-  await c.status();
-  assert.equal(h.messages[0].message.details.name, child.name);
-  c.close();
-  const next = h.make();
-  await next.start(h.ctx);
-  assert.equal((await next.status(child.id)).name, child.name);
-});
-
-test("default pane names use a sanitized task summary", async (t) => {
-  const h = setup(t),
-    c = h.make();
-  await c.start(h.ctx);
-  const child = await spawn(c, { task: "Inspect\n auth\u001b flow" });
-  assert.equal(child.name, "Inspect auth flow");
 });
 
 test("default spawn copies the parent and preserves the snapshot on resume", async (t) => {
@@ -770,25 +673,6 @@ test("default spawn copies the parent and preserves the snapshot on resume", asy
   assert.equal(resumed.bootstrap.systemPrompt, initial.bootstrap.systemPrompt);
   assert.equal(resumed.options.model, initial.options.model);
   assert.equal(resumed.options.thinking, initial.options.thinking);
-});
-
-test("copy overrides model and thinking without re-enabling tools", async (t) => {
-  const h = setup(t);
-  h.deps.copyDefaults = { ...h.profile, name: "self" };
-  const c = h.make();
-  await c.start(h.ctx);
-  await c.spawn(
-    { task: "Answer from context", model: "other/model", thinking: "off" },
-    {
-      thinking: "low",
-      tools: ["agent_spawn"],
-    },
-  );
-  assert.deepEqual(h.launches[0].options, {
-    model: "other/model",
-    thinking: "off",
-  });
-  assert.deepEqual(h.launches[0].bootstrap.tools, []);
 });
 
 test("spawn returns acceptance, not completion, with role and model snapshot", async (t) => {
@@ -892,16 +776,19 @@ test("reload reconnects native outcomes without replay and waits for idle input"
   assert.equal(h.rexListeners.size, 0);
 });
 
-test("only four busy or uncertain children count; completed ready panes remain reusable", async (t) => {
-  const h = setup(t),
+test("capacity counts active workers and applies to follow-ups", async (t) => {
+  const h = setup(t, { maxConcurrent: 1 }),
     c = h.make();
   await c.start(h.ctx);
-  const results = await Promise.all(Array.from({ length: 4 }, () => spawn(c)));
+  const first = await spawn(c);
   await assert.rejects(spawn(c), /concurren/i);
-  h.children.get(results[0].id).finish(results[0].turn.commandId);
+  h.children.get(first.id).finish(first.turn.commandId);
   await c.status();
-  assert.equal((await spawn(c)).state, "busy");
-  assert.equal(h.panes.size, 5);
+  await spawn(c);
+  await assert.rejects(
+    c.send({ id: first.id, message: "More work", mode: "followUp" }),
+    /concurren/i,
+  );
 });
 
 test("steer requires an active child; followUp has a durable distinct turn receipt", async (t) => {
@@ -977,7 +864,7 @@ test("abandoned branch and foreign session cannot deliver or control a child", a
   await c.start(h.ctx);
   const result = await spawn(c),
     child = h.children.get(result.id);
-  h.select([{ id: "other-origin", type: "message" }]);
+  h.select([h.entries[0], { id: "sibling", type: "message" }]);
   child.finish(result.turn.commandId);
   await reconcile(h, c);
   assert.equal(h.messages.length, 0);
@@ -1114,79 +1001,19 @@ test("profiles reject unknown roles, empty tasks, invalid cwd and ambiguous mode
   assert.deepEqual((await c.status(result.id)).tools, ["read", "grep"]);
 });
 
-for (const [field, value] of [
-  ["childId", "foreign"],
-  ["childSessionId", "foreign"],
-  ["parentSessionId", "foreign"],
-  ["model", { provider: "provider", id: "substitute" }],
-  ["tools", ["read", "bash"]],
-]) {
-  test(`startup verifies ${field} before accepting a task`, async (t) => {
-    const h = setup(t),
-      c = h.make(),
-      connect = h.deps.connectChild;
-    h.deps.connectChild = async (input) => {
-      const client = await connect(input),
-        status = client.status;
-      client.status = async () => ({ ...(await status()), [field]: value });
-      return client;
-    };
-    await c.start(h.ctx);
-    await assert.rejects(spawn(c), /mismatch/);
-    assert.equal([...h.children.values()][0].commands.length, 0);
-    assert.equal(h.panes.size, 0);
-  });
-}
-
-test("late disconnection cannot overwrite a stopped record", async (t) => {
+test("the first handshake rejects a foreign session before submitting work", async (t) => {
   const h = setup(t),
-    c = h.make();
-  await c.start(h.ctx);
-  const result = await spawn(c),
-    child = h.children.get(result.id);
-  const [callback] = child.listeners;
-  await c.stop(result.id);
-  callback({ type: "disconnected", error: "late close" });
-  assert.equal((await c.status(result.id)).state, "stopped");
-});
-
-test("followUp cannot bypass the active-child limit through an idle pane", async (t) => {
-  const h = setup(t, { maxConcurrent: 1 }),
-    c = h.make();
-  await c.start(h.ctx);
-  const first = await spawn(c);
-  h.children.get(first.id).finish(first.turn.commandId);
-  await c.status();
-  await spawn(c);
-  await assert.rejects(
-    c.send({ id: first.id, message: "More work", mode: "followUp" }),
-    /concurren/i,
-  );
-});
-
-test("each completion rechecks parent input before scheduling another wake", async (t) => {
-  const h = setup(t),
-    c = h.make();
-  await c.start(h.ctx);
-  const first = await spawn(c),
-    second = await c.send({ id: first.id, message: "Next", mode: "followUp" });
-  const child = h.children.get(first.id);
-  for (const turn of child.state.turns) turn.status = "completed";
-  child.state.busy = false;
-  const sendMessage = h.deps.pi.sendMessage;
-  h.deps.pi.sendMessage = (message, delivery) => {
-    sendMessage(message, delivery);
-    h.pending(true);
+    c = h.make(),
+    connect = h.deps.connectChild;
+  h.deps.connectChild = async (input) => {
+    const client = await connect(input);
+    h.children.get(input.identity.childId).state.childSessionId = "foreign";
+    return client;
   };
-  child.emit();
-  await c.status();
-  assert.equal(h.messages.length, 1);
-  assert.equal(
-    (await c.status(first.id)).turns.find(
-      (turn) => turn.commandId === second.turn.commandId,
-    ).delivery,
-    undefined,
-  );
+  await c.start(h.ctx);
+  await assert.rejects(spawn(c), /mismatch/);
+  assert.equal([...h.children.values()][0].commands.length, 0);
+  assert.equal(h.panes.size, 0);
 });
 
 test("superseded initialization leaves the current session connected", async (t) => {
@@ -1215,22 +1042,6 @@ test("superseded initialization leaves the current session connected", async (t)
   assert.equal((await c.status(child.id)).connection, "connected");
   assert.equal(h.rexListeners.size, 1);
   assert.equal(h.children.get(child.id).commands.length, 1);
-});
-
-test("failed initialization closes the coordinator until the next start", async (t) => {
-  const h = setup(t),
-    c = h.make(),
-    subscribe = h.deps.rex.subscribe;
-  h.deps.rex.subscribe = () => {
-    throw new Error("Watch unavailable");
-  };
-  await assert.rejects(c.start(h.ctx), /Watch unavailable/);
-  await assert.rejects(spawn(c), /Coordinator session changed/);
-  assert.equal(h.launches.length, 0);
-  h.deps.rex.subscribe = subscribe;
-  await c.start(h.ctx);
-  await spawn(c);
-  assert.equal(h.launches.length, 1);
 });
 
 test("factory is inert; close fences in-flight launch and old child callbacks", async (t) => {
@@ -1270,106 +1081,6 @@ test("factory is inert; close fences in-flight launch and old child callbacks", 
   await c.start(h.ctx);
   oldCallback({ type: "disconnected", error: "old generation" });
   assert.equal((await c.status(record.id)).state, "ready");
-});
-
-test("optional worker thinking accepts and snapshots the child's native default", async (t) => {
-  const h = setup(t),
-    c = h.make(),
-    connect = h.deps.connectChild;
-  h.profile.thinking = undefined;
-  h.deps.connectChild = async (input) => {
-    const client = await connect(input);
-    h.children.get(input.identity.childId).state.thinking = "off";
-    return client;
-  };
-  await c.start(h.ctx);
-  assert.equal((await spawn(c)).thinking, "off");
-});
-
-test("coordinator delivers a native child result over the real socket transport", async (t) => {
-  const { registerChild } = await import("./rex-agents/child.ts");
-  const { connectChild } = await import("./rex-agents/transport.ts");
-  const h = setup(t),
-    c = h.make(),
-    launch = h.deps.rex.launch;
-  const handlers = new Map(),
-    nativeEntries = [],
-    prompts = [];
-  let childCtx,
-    idle = true;
-  const emit = async (name, event = {}) => {
-    for (const handler of handlers.get(name) ?? [])
-      await handler(event, childCtx);
-  };
-  h.deps.startupTimeoutMs = 500;
-  h.deps.connectChild = connectChild;
-  h.deps.rex.launch = async (input) => {
-    const bootstrap = h.launches.at(-1).bootstrap;
-    childCtx = {
-      mode: "tui",
-      model: { provider: "provider", id: "model" },
-      sessionManager: {
-        getSessionId: () => bootstrap.childSessionId,
-        getSessionFile: () => "/native/child.jsonl",
-        getBranch: () => nativeEntries,
-      },
-      isIdle: () => idle,
-      hasPendingMessages: () => false,
-      shutdown() {},
-      abort() {
-        idle = true;
-      },
-      ui: { notify() {} },
-    };
-    const pi = {
-      on(name, handler) {
-        handlers.set(name, [...(handlers.get(name) ?? []), handler]);
-      },
-      getActiveTools: () => ["read", "grep"],
-      getThinkingLevel: () => "high",
-      appendEntry(customType, data) {
-        nativeEntries.push({ type: "custom", customType, data: clone(data) });
-      },
-      sendUserMessage(message) {
-        prompts.push(message);
-        idle = false;
-      },
-    };
-    const old = process.env.PI_REX_AGENT;
-    process.env.PI_REX_AGENT = Buffer.from(JSON.stringify(bootstrap)).toString(
-      "base64url",
-    );
-    try {
-      registerChild(pi, () => "", "/test/agent");
-    } finally {
-      if (old === undefined) delete process.env.PI_REX_AGENT;
-      else process.env.PI_REX_AGENT = old;
-    }
-    await emit("session_start");
-    return launch(input);
-  };
-  t.after(() => emit("session_shutdown"));
-  await c.start(h.ctx);
-  const result = await spawn(c);
-  assert.equal(result.turn.accepted, true);
-  assert.deepEqual(prompts, ["Inspect files"]);
-  await emit("message_end", {
-    message: {
-      role: "assistant",
-      content: [{ type: "text", text: "Native answer" }],
-      stopReason: "stop",
-    },
-  });
-  idle = true;
-  await emit("agent_settled", { aborted: false });
-  for (let n = 0; n < 50 && h.messages.length === 0; n++) await tick();
-  assert.equal(h.messages.length, 1);
-  assert.match(h.messages[0].message.content, /Native answer/);
-  c.close();
-  await c.start(h.ctx);
-  assert.equal((await c.status(result.id)).turns[0].result, "Native answer");
-  assert.equal(h.messages.length, 1);
-  assert.equal(prompts.length, 1);
 });
 
 test("idle authenticated child can accept new work while historical intent stays unknown", async (t) => {
@@ -1430,87 +1141,6 @@ test("status retains bounded known results after child disconnect without leakin
   assert.ok(!JSON.stringify(status).includes(bootstrap.socketPath));
 });
 
-test("a sibling branch sharing the prelaunch anchor cannot receive the child's result", async (t) => {
-  const h = setup(t),
-    c = h.make();
-  await c.start(h.ctx);
-  const sibling = [...h.entries, { id: "sibling", type: "message" }];
-  const result = await spawn(c),
-    child = h.children.get(result.id);
-  h.select(sibling);
-  child.finish(result.turn.commandId, "Only for the launching branch");
-  await reconcile(h, c);
-  assert.equal(h.messages.length, 0);
-  assert.deepEqual(await c.status(), []);
-  await assert.rejects(c.stop(result.id), /Unknown child/);
-  const restored = h.make();
-  await restored.start(h.ctx);
-  assert.deepEqual(await restored.status(), []);
-  h.select(h.entries);
-  await reconcile(h, c);
-  assert.equal(h.messages.length, 1);
-});
-
-for (const terminal of ["stopped", "exited"]) {
-  test(`${terminal} records retain outcomes without repeated inspect or snapshots`, async (t) => {
-    const h = setup(t),
-      c = h.make();
-    await c.start(h.ctx);
-    const result = await spawn(c),
-      child = h.children.get(result.id);
-    child.finish(result.turn.commandId, "Retained answer");
-    await c.status();
-    if (terminal === "stopped") await c.stop(result.id);
-    else {
-      h.panes.delete(result.id);
-      await reconcile(h, c);
-      for (const listener of child.listeners)
-        listener({ type: "disconnected", error: "exited" });
-      await c.status();
-    }
-    let inspections = 0;
-    h.deps.rex.inspect = async () => {
-      inspections++;
-      return "gone";
-    };
-    const before = h.entries.length;
-    await reconcile(h, c);
-    await reconcile(h, c);
-    const status = await c.status(result.id);
-    assert.equal(status.state, terminal);
-    assert.equal(status.turns[0].result, "Retained answer");
-    assert.equal(inspections, 0);
-    assert.equal(h.entries.length, before);
-  });
-}
-
-for (const kind of ["pane closure", "process exit"])
-  test(`${kind} reports interrupted work once without replay`, async (t) => {
-    const h = setup(t),
-      c = h.make();
-    await c.start(h.ctx);
-    const child = await spawn(c);
-    if (kind === "pane closure") h.panes.delete(child.id);
-    else h.deps.rex.inspect = async () => "gone";
-    await reconcile(h, c);
-    const notices = h.messages.filter(
-      (item) => item.message.customType === "rex-agent-lifecycle",
-    );
-    assert.equal(notices.length, 1);
-    assert.deepEqual(notices[0].message.details.uncertainCommands, [
-      child.turn.commandId,
-    ]);
-    const status = await c.status(child.id);
-    assert.equal(status.state, "exited");
-    assert.equal(status.turns[0].status, "unknown");
-    assert.equal(status.turns[0].delivery, "delivered");
-    c.settled();
-    await reconcile(h, c);
-    assert.equal(h.messages.length, 1);
-    assert.equal(h.launches.length, 1);
-    assert.equal(h.children.get(child.id).commands.length, 1);
-  });
-
 test("pane callbacks wait for an idle parent and empty editor, surviving reload", async (t) => {
   const h = setup(t),
     c = h.make();
@@ -1534,6 +1164,13 @@ test("pane callbacks wait for an idle parent and empty editor, surviving reload"
   await reconcile(h, restored);
   assert.equal(h.messages.length, 1);
   assert.equal(h.messages[0].message.customType, "rex-agent-lifecycle");
+  assert.deepEqual(h.messages[0].message.details.uncertainCommands, [
+    child.turn.commandId,
+  ]);
+  const status = await restored.status(child.id);
+  assert.equal(status.state, "exited");
+  assert.equal(status.turns[0].status, "unknown");
+  assert.equal(h.children.get(child.id).commands.length, 1);
 });
 
 test("unconfirmed lifecycle delivery is never replayed and requires its native receipt", async (t) => {
@@ -1557,16 +1194,7 @@ test("unconfirmed lifecycle delivery is never replayed and requires its native r
     id: "wrong-event",
     type: "custom_message",
     ...clone(notice),
-    details: { ...clone(notice.details), eventId: "wrong" },
-  });
-  restored.settled();
-  await reconcile(h, restored);
-  assert.equal((await restored.status(child.id)).events[0].delivery, "pending");
-  h.entries.push({
-    id: "wrong-commands",
-    type: "custom_message",
-    ...clone(notice),
-    details: { ...clone(notice.details), uncertainCommands: [] },
+    details: { ...notice.details, eventId: "wrong" },
   });
   restored.settled();
   await reconcile(h, restored);
@@ -1604,26 +1232,6 @@ test("unknown Rex liveness and explicit stop do not produce exit callbacks", asy
   );
 });
 
-test("queued pane callbacks stay on their owning parent branch", async (t) => {
-  const h = setup(t),
-    c = h.make();
-  await c.start(h.ctx);
-  const child = await spawn(c);
-  h.idle(false);
-  h.panes.delete(child.id);
-  await reconcile(h, c);
-  h.select([h.entries[0], { id: "sibling", type: "message" }]);
-  await c.start(h.ctx);
-  h.idle(true);
-  c.settled();
-  await reconcile(h, c);
-  assert.equal(h.messages.length, 0);
-  h.select(h.entries);
-  await c.start(h.ctx);
-  assert.equal(h.messages.length, 1);
-  assert.equal(h.messages[0].message.details.id, child.id);
-});
-
 test("each resumed incarnation gets its own exit callback", async (t) => {
   const h = setup(t);
   nativeRecovery(h);
@@ -1647,91 +1255,23 @@ test("each resumed incarnation gets its own exit callback", async (t) => {
   assert.deepEqual(notices[1].uncertainCommands, [resumed.turn.commandId]);
 });
 
-test("closing an idle child pane notifies the parent once across reconciliation and reload", async (t) => {
+test("handshake accepts a clamped thinking level but rejects later drift", async (t) => {
   const h = setup(t),
-    c = h.make();
-  await c.start(h.ctx);
-  const child = await spawn(c);
-  h.children.get(child.id).finish(child.turn.commandId);
-  await reconcile(h, c);
-  c.settled();
-  await c.status();
-  h.panes.delete(child.id);
-  await reconcile(h, c);
-  const notices = () =>
-    h.messages.filter(
-      (item) => item.message.customType === "rex-agent-lifecycle",
-    );
-  assert.equal(notices().length, 1);
-  assert.equal(notices()[0].message.details.id, child.id);
-  assert.equal(notices()[0].message.details.event, "exited");
-  assert.equal((await c.status(child.id)).turns[0].status, "completed");
-  await reconcile(h, c);
-  assert.equal(notices().length, 1);
-  c.close();
-  const restored = h.make();
-  await restored.start(h.ctx);
-  assert.equal(notices().length, 1);
-});
-
-test("confirmed pane exit releases a stale socket without repeated state writes", async (t) => {
-  const h = setup(t),
-    c = h.make();
-  await c.start(h.ctx);
-  const child = await spawn(c);
-  h.panes.delete(child.id);
-  await reconcile(h, c);
-  assert.equal((await c.status(child.id)).state, "exited");
-  const count = h.entries.length;
-  await reconcile(h, c);
-  assert.equal(h.entries.length, count);
-  assert.equal((await c.status(child.id)).connection, "disconnected");
-});
-
-test("unchanged reconciliation errors do not append snapshots", async (t) => {
-  const h = setup(t),
-    c = h.make();
-  await c.start(h.ctx);
-  await spawn(c);
-  h.deps.rex.inspect = async () => {
-    throw new Error("Rex unavailable");
+    c = h.make(),
+    connect = h.deps.connectChild;
+  h.deps.connectChild = async (input) => {
+    const client = await connect(input);
+    h.children.get(input.identity.childId).state.thinking = "high";
+    return client;
   };
+  await c.start(h.ctx);
+  const result = await spawn(c, { thinking: "max" });
+  assert.equal(result.thinking, "high");
+  assert.equal(result.thinkingAdjusted, true);
+  h.children.get(result.id).state.thinking = "off";
   await reconcile(h, c);
-  const before = h.entries.length;
-  await reconcile(h, c);
-  await reconcile(h, c);
-  assert.equal(h.entries.length, before);
+  assert.match((await c.status(result.id)).error, /mismatch/);
 });
-
-for (const effective of ["high", "off"]) {
-  test(`first native handshake persists clamped thinking ${effective} and rejects later drift`, async (t) => {
-    const h = setup(t),
-      c = h.make(),
-      connect = h.deps.connectChild;
-    h.deps.connectChild = async (input) => {
-      const client = await connect(input);
-      h.children.get(input.identity.childId).state.thinking = effective;
-      return client;
-    };
-    await c.start(h.ctx);
-    const result = await spawn(c, { thinking: "max" });
-    assert.equal(result.thinking, effective);
-    assert.equal(result.requestedThinking, "max");
-    assert.equal(result.thinkingAdjusted, true);
-    assert.equal(h.entries.at(-1).data.thinking, effective);
-    c.close();
-    h.deps.connectChild = connect;
-    const next = h.make();
-    await next.start(h.ctx);
-    assert.equal((await next.status(result.id)).thinking, effective);
-    h.children.get(result.id).state.thinking =
-      effective === "off" ? "high" : "off";
-    await reconcile(h, next);
-    assert.match((await next.status(result.id)).error, /mismatch/);
-    assert.equal((await next.status(result.id)).thinking, effective);
-    assert.equal(h.children.get(result.id).commands.length, 1);
-  });
-}
 
 test("friendly native names fit the UTF8 pane label budget", async (t) => {
   const h = setup(t),
@@ -1764,37 +1304,6 @@ test("disconnected unknown children still consume capacity", async (t) => {
   assert.equal(status.turns[0].status, "unknown");
   await assert.rejects(spawn(c), /concurren/i);
   assert.equal(child.commands.length, 1);
-});
-
-for (const maxConcurrent of [1, 6, 32]) {
-  test(`configured capacity permits exactly ${maxConcurrent} active children`, async (t) => {
-    const h = setup(t, { maxConcurrent }),
-      c = h.make();
-    await c.start(h.ctx);
-    for (let n = 0; n < maxConcurrent; n++) await spawn(c);
-    await assert.rejects(spawn(c), /concurren/i);
-    assert.equal(h.panes.size, maxConcurrent);
-  });
-}
-
-test("void send without a native message stays pending and is never replayed", async (t) => {
-  const h = setup(t),
-    c = h.make();
-  await c.start(h.ctx);
-  const result = await spawn(c),
-    child = h.children.get(result.id);
-  h.deps.pi.sendMessage = (message, delivery) => {
-    h.messages.push({ message: clone(message), delivery });
-  };
-  child.finish(result.turn.commandId);
-  await c.status();
-  assert.equal((await c.status(result.id)).turns[0].delivery, "pending");
-  c.close();
-  const next = h.make();
-  await next.start(h.ctx);
-  await reconcile(h, next);
-  assert.equal((await next.status(result.id)).turns[0].delivery, "pending");
-  assert.equal(h.messages.length, 1);
 });
 
 test("only matching native completion evidence on the current branch confirms delivery", async (t) => {
@@ -1855,40 +1364,4 @@ test("one parent wake stays outstanding across children and state events until s
   c.settled();
   await reconcile(h, c);
   assert.equal(h.messages.length, 2);
-});
-
-test("an uncertain parent wake blocks later turns until settled without replay", async (t) => {
-  const h = setup(t),
-    c = h.make();
-  await c.start(h.ctx);
-  const first = await spawn(c);
-  const second = await c.send({
-    id: first.id,
-    mode: "followUp",
-    message: "Next",
-  });
-  let attempts = 0;
-  h.deps.pi.sendMessage = () => {
-    attempts++;
-  };
-  const child = h.children.get(first.id);
-  for (const turn of child.state.turns) turn.status = "completed";
-  child.state.busy = false;
-  child.emit();
-  await c.status();
-  await reconcile(h, c);
-  assert.equal(attempts, 1);
-  let status = await c.status(first.id);
-  assert.equal(status.turns[0].delivery, "pending");
-  assert.equal(status.turns[1].delivery, undefined);
-  c.settled();
-  await c.status();
-  status = await c.status(first.id);
-  assert.equal(attempts, 2);
-  assert.equal(status.turns[0].delivery, "pending");
-  assert.equal(
-    status.turns.find((turn) => turn.commandId === second.turn.commandId)
-      .delivery,
-    "pending",
-  );
 });

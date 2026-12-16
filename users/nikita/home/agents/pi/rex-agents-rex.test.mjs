@@ -38,45 +38,20 @@ test("launch targets the parent block without shell interpolation", async () => 
     await rex.launch({
       parent,
       childId: "child",
+      label: "Inspect auth flow · child",
       command: ["/bin/pi", "a b", "$(touch nope)"],
       cwd: "/tmp/a b",
     }),
-    pane,
+    { ...pane, label: "Inspect auth flow · child" },
   );
   const input = JSON.parse(invocation.at(-1));
   assert.deepEqual(input.command, ["/bin/pi", "a b", "$(touch nope)"]);
   assert.equal(input.owner_id, "child");
+  assert.equal(input.label, "Inspect auth flow · child");
   assert.equal(invocation[invocation.indexOf("-b") + 1], parent.blockId);
   assert.ok(invocation.includes("process_start"));
   assert.ok(invocation.includes("--autostart=false"));
   assert.ok(invocation.includes(parent.server));
-});
-
-test("friendly labels preserve the full ownership identity", async () => {
-  const label = "Inspect auth flow · child";
-  let supplied;
-  const rex = createRex({
-    binary: "/bin/rex",
-    execute: async (_file, args) => {
-      supplied = JSON.parse(args.at(-1));
-      return {
-        stdout: JSON.stringify({
-          window_id: pane.windowId,
-          layer_id: pane.layerId,
-          block_ids: [pane.blockId],
-        }),
-      };
-    },
-  });
-  const created = await rex.launch({
-    parent,
-    childId: "child",
-    label,
-    command: ["/bin/pi"],
-    cwd: "/tmp",
-  });
-  assert.equal(created.label, label);
-  assert.equal(supplied.label, label);
 });
 
 test("remote endpoints cannot launch local IPC children", async () => {

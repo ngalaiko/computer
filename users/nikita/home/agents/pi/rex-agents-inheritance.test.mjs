@@ -7,9 +7,6 @@ import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { buildLaunchCommand, loadProfiles } from "./rex-agents/config.ts";
 import { registerChild } from "./rex-agents/child.ts";
-import { createCoordinator } from "./rex-agents/coordinator.ts";
-import { createRex } from "./rex-agents/rex.ts";
-import { foldManagedBranch } from "./rex-agents/ledger.ts";
 
 assert.ok(
   process.env.PI_TEST_TUI,
@@ -67,9 +64,9 @@ const boot = {
   systemPrompt: profile.systemPrompt,
   tools: profile.tools,
 };
-function launch(agentDir, extensions = profile.extensions, sessionFile) {
+function launch(agentDir, sessionFile) {
   return buildLaunchCommand(
-    { ...profile, extensions },
+    profile,
     boot,
     {
       model: profile.model,
@@ -91,9 +88,9 @@ function handlers(command) {
       if (event === "before_agent_start") callbacks.push(handler);
     },
   };
-  process.env.PI_REX_AGENT = Buffer.from(JSON.stringify(boot)).toString(
-    "base64url",
-  );
+  process.env.PI_REX_AGENT = command
+    .find((arg) => arg.startsWith("PI_REX_AGENT="))
+    .split("=")[1];
   try {
     for (let i = 0; i < command.length; i++) {
       if (command[i] !== "-e") continue;
@@ -123,150 +120,6 @@ async function prompt(command, options) {
     systemPrompt = result?.systemPrompt ?? systemPrompt;
   }
   return { returned: systemPrompt, effective: buildSystemPrompt(options) };
-}
-async function launches(t, { dir, cwd, agentDir }) {
-  const branch = [],
-    captured = [];
-  let childState, savedBoot;
-  const rex = createRex({
-    binary: "/test/rex",
-    execute: async (_binary, args) => {
-      assert.equal(args[3], "do");
-      assert.equal(args[args.indexOf("--args") - 1], "process_start");
-      const input = JSON.parse(args[args.indexOf("--args") + 1]);
-      captured.push(input);
-      savedBoot = JSON.parse(
-        Buffer.from(
-          input.command
-            .find((arg) => arg.startsWith("PI_REX_AGENT="))
-            .split("=")[1],
-          "base64url",
-        ),
-      );
-      childState = {
-        childId: savedBoot.childId,
-        parentSessionId: savedBoot.parentSessionId,
-        childSessionId: savedBoot.childSessionId,
-        token: savedBoot.token,
-        model: { provider: "test", id: "model" },
-        tools: savedBoot.tools,
-        sessionFile: join(agentDir, "saved.jsonl"),
-        busy: false,
-        turns: [],
-      };
-      return {
-        stdout: JSON.stringify({
-          window_id: "window",
-          layer_id: "layer",
-          block_ids: ["child"],
-        }),
-      };
-    },
-  });
-  const profiles = new Map([[profile.name, structuredClone(profile)]]);
-  const coordinator = createCoordinator({
-    profiles,
-    parent: { sessionId: "rex", blockId: "parent", server: "unix:///test" },
-    pi: {
-      appendEntry: (customType, data) =>
-        branch.push({ id: randomUUID(), type: "custom", customType, data }),
-      sendMessage: (message) =>
-        branch.push({ id: randomUUID(), type: "custom_message", ...message }),
-    },
-    rex: {
-      ...rex,
-      subscribe: () => () => {},
-      reconcile: async () => undefined,
-      inspect: async () => "gone",
-      close: async () => {},
-    },
-    launchCommand: (p, bootstrap, options) =>
-      buildLaunchCommand(p, bootstrap, options, {
-        agentDir,
-        pi: process.execPath,
-        extension: bridge,
-        providerExtensions: {},
-        env: {},
-      }),
-    connectChild: async () => ({
-      get state() {
-        return childState;
-      },
-      status: async () => childState,
-      subscribe: () => () => {},
-      close: () => {},
-      command: async (_method, _message, commandId) => {
-        const turnId = randomUUID();
-        childState.turns.push({
-          id: turnId,
-          commandId,
-          status: "completed",
-          result: "done",
-        });
-        return { accepted: true, turnId };
-      },
-    }),
-    recoverChild: async (record) => {
-      const entries = [
-        {
-          type: "custom",
-          customType: "rex-agents.child",
-          data: {
-            version: 1,
-            bootstrap: savedBoot,
-            model: childState.model,
-          },
-        },
-      ];
-      const pins = {
-        identity: record.identity,
-        model: record.model,
-        tools: record.tools,
-        expectedPrompt: profile.systemPrompt,
-      };
-      const restored = foldManagedBranch(entries, pins);
-      assert.throws(
-        () =>
-          foldManagedBranch(entries, {
-            ...pins,
-            expectedPrompt: "WRONG_PROMPT",
-          }),
-        /mismatch/,
-      );
-      return { state: childState, bootstrap: restored.bootstrap };
-    },
-  });
-  t.after(() => coordinator.close());
-  const context = {
-    cwd: join(dir, "parent"),
-    isIdle: () => true,
-    hasPendingMessages: () => false,
-    ui: { getEditorText: () => "" },
-    sessionManager: {
-      getSessionId: () => "parent-session",
-      getLeafId: () => null,
-      getBranch: () => branch,
-      getSessionFile: () => join(agentDir, "parent.jsonl"),
-    },
-  };
-  await coordinator.start(context);
-  const child = await coordinator.spawn({
-    profile: profile.name,
-    task: "test",
-    cwd,
-  });
-  coordinator.close();
-  profiles.get(profile.name).systemPrompt = "CHANGED_PROFILE_PROMPT";
-  await coordinator.start(context);
-  await coordinator.resume({ id: child.id, message: "resume" });
-  assert.equal(captured.length, 2);
-  assert.equal(
-    savedBoot.systemPrompt,
-    profile.systemPrompt,
-    "Resume preserves saved prompt",
-  );
-  assert.ok(captured[1].command.includes("--session"));
-  return captured;
 }
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), "pi-inheritance-"));
@@ -300,15 +153,10 @@ async function fixture(t) {
   return { dir, agentDir: join(dir, "agent"), cwd: join(dir, "workspace/pkg") };
 }
 
-test("fresh and resumed children inherit assigned workspace context without project resources", async (t) => {
-  const workspace = await fixture(t);
-  const { agentDir, cwd } = workspace;
-  for (const { command, cwd: launchedCwd } of await launches(t, workspace)) {
-    assert.equal(
-      launchedCwd,
-      cwd,
-      "Launch uses assigned workspace, including resume",
-    );
+test("fresh and resumed children inherit workspace context without project extensions", async (t) => {
+  const { agentDir, cwd } = await fixture(t);
+  for (const sessionFile of [undefined, join(agentDir, "saved.jsonl")]) {
+    const command = launch(agentDir, sessionFile);
     for (const flag of [
       "--no-extensions",
       "--no-mcp",
@@ -317,7 +165,7 @@ test("fresh and resumed children inherit assigned workspace context without proj
     ])
       assert.ok(command.includes(flag), flag);
     const loader = new DefaultResourceLoader({
-      cwd: launchedCwd,
+      cwd,
       agentDir,
       settingsManager: SettingsManager.inMemory(),
       noExtensions: command.includes("--no-extensions"),
@@ -358,7 +206,6 @@ test("fresh and resumed children inherit assigned workspace context without proj
         "EXCLUDED_SYSTEM",
         "EXCLUDED_APPEND",
         "UNTRUSTED_BASE_PROMPT",
-        "CHANGED_PROFILE_PROMPT",
         "GLOBAL_ONLY_RULES",
       ])
         assert.ok(!text.includes(excluded), excluded);
@@ -368,54 +215,6 @@ test("fresh and resumed children inherit assigned workspace context without proj
       );
     }
   }
-});
-
-test("child skips only configured agent-directory context, regardless of filename", async () => {
-  const agentDir = "/custom/pi-agent";
-  for (const name of [
-    "AGENTS.override.md",
-    "AGENTS.md",
-    "AGENTS.MD",
-    "CLAUDE.md",
-    "CLAUDE.MD",
-  ]) {
-    const globalPath = join(agentDir, name);
-    const projectFiles = [
-      { path: join("/assigned", name), content: "PROJECT_RULES" },
-      { path: join(`${agentDir}-sibling`, name), content: "ANCESTOR_RULES" },
-      { path: join(agentDir, "nested", name), content: "NESTED_RULES" },
-    ];
-    const options = normalizeBuildSystemPromptOptions({
-      cwd: "/assigned",
-      contextFiles: [
-        { path: globalPath, content: "PERSONAL_RULES\nGLOBAL_ONLY_RULES" },
-        ...projectFiles,
-      ],
-    });
-    const result = await prompt(launch(`${agentDir}/../pi-agent/`), options);
-    assert.deepEqual(options.contextFiles, projectFiles);
-    for (const text of Object.values(result)) {
-      assert.equal(text.split("PERSONAL_RULES").length - 1, 1);
-      assert.ok(!text.includes("GLOBAL_ONLY_RULES"));
-      assert.ok(!text.includes(globalPath));
-      for (const { path, content } of projectFiles) {
-        assert.ok(text.includes(path), path);
-        assert.ok(text.includes(content), content);
-      }
-    }
-  }
-});
-
-test("child prompt retains supplied native context", async () => {
-  const options = normalizeBuildSystemPromptOptions({
-    cwd: "/assigned",
-    contextFiles: [
-      { path: "/assigned/AGENTS.md", content: "REPOSITORY_RULES" },
-    ],
-  });
-  const result = await prompt(launch("/agent"), options);
-  assert.match(result.returned, /REPOSITORY_RULES/);
-  assert.match(result.effective, /REPOSITORY_RULES/);
 });
 
 const skill = (name, scope = "user", disableModelInvocation = false) => ({

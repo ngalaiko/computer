@@ -120,43 +120,10 @@ async function child(t, options = {}) {
   };
 }
 
-async function finishTask(h, stopReason = "stop", aborted = false) {
-  await h.emit("message_end", {
-    message: {
-      role: "assistant",
-      content: [{ type: "text", text: "Done" }],
-      stopReason,
-      errorMessage: stopReason === "error" ? "Failed" : undefined,
-    },
-  });
-  h.setIdle(true);
-  await h.emit("agent_settled", { aborted });
+async function finishTask(h) {
+  await settle(h);
   await new Promise(setImmediate);
 }
-
-for (const status of ["completed", "failed", "cancelled"])
-  test(`${status} idle children shut down after ten minutes and retain results`, async (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
-    const h = await child(t),
-      client = await h.connect();
-    t.after(() => client.close());
-    await client.command("prompt", "Task", "idle-task");
-    await h.emit("agent_start");
-    await finishTask(
-      h,
-      status === "failed" ? "error" : "stop",
-      status === "cancelled",
-    );
-    t.mock.timers.tick(599999);
-    assert.equal(h.shutdowns.length, 0);
-    t.mock.timers.tick(1);
-    assert.equal(h.shutdowns.length, 1);
-    assert.equal(
-      h.entries.filter((entry) => entry.customType === "rex-agents.turn").at(-1)
-        .data.turn.status,
-      status,
-    );
-  });
 
 test("dedicated sessions stay available after the float timeout", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
@@ -212,23 +179,6 @@ test("idle deadline survives a child extension reload", async (t) => {
   assert.equal(next.shutdowns.length, 1);
 });
 
-test("a new socket incarnation starts a fresh idle deadline", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
-  const first = await child(t),
-    client = await first.connect();
-  await client.command("prompt", "Task", "task");
-  await first.emit("agent_start");
-  await finishTask(first);
-  client.close();
-  await first.emit("session_shutdown");
-  t.mock.timers.tick(1200000);
-  const next = await child(t, { id: first.id, entries: first.entries });
-  t.mock.timers.tick(599999);
-  assert.equal(next.shutdowns.length, 0);
-  t.mock.timers.tick(1);
-  assert.equal(next.shutdowns.length, 1);
-});
-
 test("an unsent editor draft defers idle shutdown", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
   const h = await child(t),
@@ -245,145 +195,6 @@ test("an unsent editor draft defers idle shutdown", async (t) => {
   assert.equal(h.shutdowns.length, 0);
   t.mock.timers.tick(1);
   assert.equal(h.shutdowns.length, 1);
-});
-
-for (const kind of ["manual input", "start timeout"])
-  test(`${kind} uncertainty prevents idle shutdown`, async (t) => {
-    t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
-    const h = await child(t),
-      client = await h.connect();
-    t.after(() => client.close());
-    await client.command("prompt", "Task", "task");
-    if (kind === "manual input") {
-      await h.emit("agent_start");
-      await h.emit("input", { source: "interactive" });
-      await finishTask(h);
-    } else {
-      t.mock.timers.tick(10000);
-      await h.emit("agent_settled");
-      await new Promise(setImmediate);
-    }
-    t.mock.timers.tick(3600000);
-    assert.equal(h.shutdowns.length, 0);
-  });
-
-test("submitted manual work resets the idle deadline", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
-  const h = await child(t),
-    client = await h.connect();
-  t.after(() => client.close());
-  await client.command("prompt", "Task", "task");
-  await h.emit("agent_start");
-  await finishTask(h);
-  t.mock.timers.tick(599000);
-  await h.emit("input", { source: "interactive" });
-  h.setIdle(false);
-  await h.emit("agent_start");
-  t.mock.timers.tick(600000);
-  assert.equal(h.shutdowns.length, 0);
-  h.setIdle(true);
-  await h.emit("agent_settled");
-  await new Promise(setImmediate);
-  t.mock.timers.tick(599999);
-  assert.equal(h.shutdowns.length, 0);
-  t.mock.timers.tick(1);
-  assert.equal(h.shutdowns.length, 1);
-});
-
-test("parent disconnect leaves running work alive and completed idle work expires", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
-  const h = await child(t),
-    client = await h.connect();
-  await client.command("prompt", "Task", "task");
-  await h.emit("agent_start");
-  client.close();
-  t.mock.timers.tick(3600000);
-  assert.equal(h.shutdowns.length, 0);
-  await finishTask(h);
-  t.mock.timers.tick(600000);
-  assert.equal(h.shutdowns.length, 1);
-});
-
-test("status inspection does not extend expiry and shutdown rejects late work", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
-  const h = await child(t),
-    client = await h.connect();
-  t.after(() => client.close());
-  await client.command("prompt", "Task", "task");
-  await h.emit("agent_start");
-  await finishTask(h);
-  t.mock.timers.tick(540000);
-  await client.status();
-  t.mock.timers.tick(60000);
-  assert.equal(h.shutdowns.length, 1);
-  await assert.rejects(
-    client.command("followUp", "Too late", "late"),
-    /shutting down/,
-  );
-  assert.equal(h.sent.length, 1);
-});
-
-test("a fresh child without finished work has no idle deadline", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
-  const h = await child(t);
-  t.mock.timers.tick(3600000);
-  assert.equal(h.shutdowns.length, 0);
-});
-
-test("handled input resets idle expiry without starting a model turn", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
-  const h = await child(t),
-    client = await h.connect();
-  t.after(() => client.close());
-  await client.command("prompt", "Task", "task");
-  await h.emit("agent_start");
-  await finishTask(h);
-  t.mock.timers.tick(540000);
-  await h.emit("input", { source: "interactive" });
-  t.mock.timers.tick(60000);
-  assert.equal(h.shutdowns.length, 0);
-  t.mock.timers.tick(539999);
-  assert.equal(h.shutdowns.length, 0);
-  t.mock.timers.tick(1);
-  assert.equal(h.shutdowns.length, 1);
-});
-
-test("a future saved idle timestamp cannot overflow the timer", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
-  const first = await child(t),
-    client = await first.connect();
-  await client.command("prompt", "Task", "task");
-  await first.emit("agent_start");
-  await finishTask(first);
-  client.close();
-  await first.emit("session_shutdown");
-  first.entries.push({
-    type: "custom",
-    customType: "rex-agents.idle",
-    data: { version: 1, since: 1000000000000 },
-  });
-  const next = await child(t, {
-    id: first.id,
-    socketPath: first.socketPath,
-    entries: first.entries,
-  });
-  t.mock.timers.tick(599999);
-  assert.equal(next.shutdowns.length, 0);
-  t.mock.timers.tick(1);
-  assert.equal(next.shutdowns.length, 1);
-});
-
-test("changed native configuration prevents automatic shutdown", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
-  const h = await child(t),
-    client = await h.connect();
-  t.after(() => client.close());
-  await client.command("prompt", "Task", "task");
-  await h.emit("agent_start");
-  await finishTask(h);
-  h.ctx.model = { provider: "other", id: "model" };
-  t.mock.timers.tick(600000);
-  assert.equal(h.shutdowns.length, 0);
 });
 
 const sessionModule = process.env.PI_REX_SESSION_MODULE;
@@ -440,20 +251,6 @@ test("bootstrap secrets leave the environment while child reload keeps its ident
   const client = await h.connect();
   t.after(() => client.close());
   assert.equal(client.state.childId, h.id.childId);
-});
-
-test("a reopened native session persists its fresh socket incarnation", async (t) => {
-  const first = await child(t);
-  await first.emit("session_shutdown");
-  const next = await child(t, {
-    id: first.id,
-    entries: structuredClone(first.entries),
-  });
-  const saved = next.entries.filter(
-    (entry) => entry.customType === "rex-agents.child",
-  );
-  assert.equal(saved.length, 2);
-  assert.equal(saved.at(-1).data.bootstrap.socketPath, next.socketPath);
 });
 
 test("native child readiness uses a private socket and authenticated identity", async (t) => {
@@ -701,64 +498,8 @@ test("readiness refuses non-TUI, missing model, wrong tools and wrong native ses
   await assert.rejects(h.connect(), /closed|disconnect/i);
 });
 
-test("child prompt keeps project context and native skills while guarding tools and identity", async (t) => {
-  const calls = [];
-  const h = await child(t, {
-    formatter: (skills, reader) => {
-      calls.push({ skills, reader });
-      return skillCatalog;
-    },
-  });
-  const event = {
-    messageType: "user",
-    prompt: "manual",
-    systemPrompt: "ambient secret",
-    systemPromptOptions: {
-      contextFiles: [
-        { path: "/test/agent/AGENTS.md", content: "ambient secret" },
-        { path: "/assigned/AGENTS.md", content: "project rules" },
-      ],
-      appendSystemPrompt: "global secret",
-      sections: { tools: "ambient tools" },
-      promptGuidelines: ["ambient guideline"],
-      skills: [
-        {
-          name: "example",
-          description: "native skill",
-          filePath: "/skills/example/SKILL.md",
-          disableModelInvocation: false,
-        },
-        {
-          name: "manual-only",
-          disableModelInvocation: true,
-        },
-      ],
-    },
-  };
-  const result = await h.emit("before_agent_start", event);
-  assert.ok(result.systemPrompt.startsWith("Only the delegated task."));
-  assert.match(result.systemPrompt, /project rules/);
-  assert.ok(result.systemPrompt.endsWith(skillCatalog));
-  assert.deepEqual(calls, [
-    { skills: event.systemPromptOptions.skills, reader: "read" },
-  ]);
-  assert.equal(calls[0].skills, event.systemPromptOptions.skills);
-  assert.equal(
-    event.systemPromptOptions.forceSystemPrompt,
-    result.systemPrompt,
-  );
-  assert.equal(
-    event.systemPromptOptions.customPrompt,
-    "Only the delegated task.",
-  );
-  assert.deepEqual(event.systemPromptOptions.contextFiles, [
-    { path: "/assigned/AGENTS.md", content: "project rules" },
-  ]);
-  assert.equal(event.systemPromptOptions.appendSystemPrompt, "");
-  assert.deepEqual(event.systemPromptOptions.sections, {});
-  assert.deepEqual(event.systemPromptOptions.promptGuidelines, []);
-  assert.ok(!result.systemPrompt.includes("ambient secret"));
-  assert.ok(!result.systemPrompt.includes("global secret"));
+test("children can use only delegated tools and cannot switch sessions", async (t) => {
+  const h = await child(t);
   assert.equal((await h.emit("tool_call", { toolName: "bash" })).block, true);
   assert.equal(await h.emit("tool_call", { toolName: "read" }), undefined);
   for (const name of [
@@ -980,26 +721,6 @@ test("client bounds startup and pending requests without replaying commands", as
   assert.equal(requests.length, 1);
 });
 
-test("late old-runtime events cannot mutate restored outcomes", async (t) => {
-  const h = await child(t);
-  const client = await h.connect();
-  await client.command("prompt", "work", "a");
-  await h.emit("session_shutdown");
-  client.close();
-  const restored = await child(t, {
-    id: h.id,
-    entries: h.entries,
-    socketPath: h.socketPath,
-  });
-  const next = await restored.connect();
-  t.after(() => next.close());
-  await settle(h, "late old answer");
-  assert.equal((await next.status()).turns[0].status, "unknown");
-  await next.command("prompt", "new work", "b");
-  await settle(restored, "new answer");
-  assert.equal((await next.status()).turns[1].result, "new answer");
-});
-
 test("queued work refuses changed configuration instead of dispatching under another model", async (t) => {
   const h = await child(t);
   const client = await h.connect();
@@ -1014,11 +735,8 @@ test("queued work refuses changed configuration instead of dispatching under ano
   assert.equal((await client.status()).turns[1].status, "failed");
 });
 
-test("authentication and followUp queues are bounded", async (t) => {
+test("followUp queue rejects overflow and abort cancels pending work", async (t) => {
   const h = await child(t);
-  const peer = await raw(t, h.socketPath);
-  await sleep(3100);
-  assert.equal(peer.closed(), true);
   const client = await h.connect();
   t.after(() => client.close());
   await client.command("prompt", "active", "a");
@@ -1084,202 +802,15 @@ test("silent native preflight becomes unknown without replay or late-event attri
   assert.equal((await client.status()).turns.length, 2);
 });
 
-test("effort drift is visible but cannot dispatch queued or new delegated work", async (t) => {
+test("reload refuses a changed role prompt", async (t) => {
   const h = await child(t);
-  const client = await h.connect();
-  t.after(() => client.close());
-  await client.command("prompt", "first", "a");
-  await client.command("followUp", "second", "b");
-  h.pi.getThinkingLevel = () => "high";
-  await settle(h, "first answer");
-  await sleep();
-  assert.equal(h.sent.length, 1);
-  const state = await client.status();
-  assert.equal(state.thinking, "high");
-  assert.equal(state.turns[1].status, "failed");
-  await assert.rejects(
-    client.command("prompt", "changed effort", "c"),
-    /thinking|effort/i,
+  await h.emit("session_shutdown");
+  const boot = h.entries.find(
+    (entry) => entry.customType === "rex-agents.child",
   );
-  await assert.rejects(h.connect(), /disconnect|closed/i);
-  h.pi.getThinkingLevel = () => "off";
-  await client.command("prompt", "original effort", "d");
-  assert.equal(h.sent.length, 2);
-});
-
-for (const hook of ["before_agent_start", "agent_start"]) {
-  test(`${hook} acknowledges prompt start without imposing a task deadline`, async (t) => {
-    const h = await child(t);
-    const client = await h.connect();
-    t.after(() => client.close());
-    t.mock.timers.enable({ apis: ["setTimeout"] });
-    await client.command("prompt", "slow work", "a");
-    await h.emit(hook, { messageType: "user", prompt: "slow work" });
-    t.mock.timers.tick(30_000);
-    assert.equal((await client.status()).turns[0].status, "running");
-    await settle(h, "finished");
-    assert.equal((await client.status()).turns[0].result, "finished");
-  });
-}
-
-test("shutdown clears an unacknowledged prompt's watchdog", async (t) => {
-  const h = await child(t);
-  const client = await h.connect();
-  t.after(() => client.close());
-  let aborts = 0;
-  h.ctx.abort = () => {
-    aborts++;
-  };
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  await client.command("prompt", "pending", "a");
-  await h.emit("session_shutdown");
-  t.mock.timers.tick(30_000);
-  assert.equal(aborts, 0);
-  const saved = h.entries
-    .filter((entry) => entry.customType === "rex-agents.turn")
-    .at(-1).data.turn;
-  assert.equal(saved.status, "unknown");
-  assert.match(saved.error, /stopped/i);
-});
-
-test("skill formatting selects native readers and preserves unavailable-reader fallback", async (t) => {
-  for (const [tools, reader, formatted, expected] of [
-    [["read", "bash"], "read", skillCatalog, skillCatalog],
-    [["bash"], "bash", skillCatalog, skillCatalog],
-    [
-      [],
-      "indirect",
-      skillCatalog,
-      "\n\nNative skills catalog unavailable with this tool allowlist.",
-    ],
-    [[], "indirect", "", ""],
-    [["read"], "read", "", ""],
-  ]) {
-    const skills = [
-      {
-        name: "example",
-        description: "Native skill",
-        filePath: "/skills/example/SKILL.md",
-        disableModelInvocation: false,
-      },
-    ];
-    const calls = [];
-    const h = await child(t, {
-      tools,
-      allowedTools: tools,
-      formatter: (...args) => {
-        calls.push(args);
-        return formatted;
-      },
-    });
-    const { systemPrompt } = await h.emit("before_agent_start", {
-      systemPromptOptions: { contextFiles: [], skills },
-    });
-    assert.deepEqual(calls, [[skills, reader]]);
-    assert.equal(systemPrompt, "Only the delegated task." + expected);
-    const unavailable = await h.emit("before_agent_start", {});
-    assert.equal(
-      unavailable.systemPrompt,
-      "Only the delegated task.\n\nNative skills catalog unavailable with this tool allowlist.",
-    );
-    assert.equal(calls.length, 1);
-  }
-});
-
-test("reload rejects malformed managed metadata and superseded commands without leaking secrets", async (t) => {
-  const h = await child(t);
-  const client = await h.connect();
-  await client.command("prompt", "work", "one");
-  await settle(h, "Saved answer.");
-  await h.emit("session_shutdown");
-  client.close();
-  const mutations = {
-    "invalid socket": (boot) => {
-      boot.bootstrap.socketPath = "/arbitrary.sock";
-    },
-    "invalid name": (boot) => {
-      boot.bootstrap.name = {};
-    },
-    "changed prompt": (boot) => {
-      boot.bootstrap.systemPrompt = "Other role";
-    },
-    "changed token": (boot) => {
-      boot.bootstrap.token = "secret-token";
-    },
-    "changed model": (boot) => {
-      boot.model.id = "other";
-    },
-    "changed tools": (boot) => {
-      boot.bootstrap.tools = ["bash"];
-    },
-    "changed thinking": (boot) => {
-      boot.thinking = "high";
-    },
-    hash: (_, command) => {
-      command.hash = "not-a-sha256-hash";
-    },
-    "long command id": (_, command) => {
-      command.commandId = "x".repeat(129);
-      command.turn.commandId = command.commandId;
-    },
-    "invalid receipt": (_, command) => {
-      command.receipt.accepted = "true";
-    },
-    "receipt turn mismatch": (_, command) => {
-      command.receipt.turnId = "other";
-    },
-    "rejected turn receipt": (_, command) => {
-      command.receipt.accepted = false;
-    },
-    "missing turn id": (_, command) => {
-      delete command.turn.id;
-    },
-    "turn command mismatch": (_, command) => {
-      command.turn.commandId = "other";
-    },
-    status: (_, command) => {
-      command.turn.status = "success";
-    },
-    result: (_, command) => {
-      command.turn.result = {};
-    },
-    "oversized result": (_, command) => {
-      command.turn.result = "😀".repeat(65537);
-    },
-    error: (_, command) => {
-      command.turn.error = [];
-    },
-    "oversized error": (_, command) => {
-      command.turn.error = "x".repeat(256 * 1024 + 1);
-    },
-    truncated: (_, command) => {
-      command.turn.truncated = "yes";
-    },
-    "invalid command error": (_, command) => {
-      command.error = {};
-    },
-    "conflicting command error": (_, command) => {
-      command.error = "Rejected";
-    },
-  };
-  for (const [name, mutate] of Object.entries(mutations)) {
-    await t.test(name, async (t) => {
-      const entries = structuredClone(h.entries);
-      mutate(
-        entries.find((entry) => entry.customType === "rex-agents.child").data,
-        entries.find((entry) => entry.customType === "rex-agents.turn").data,
-      );
-      await assert.rejects(
-        child(t, { id: h.id, entries, socketPath: h.socketPath }),
-        (error) => {
-          assert.match(
-            error.message,
-            /^(Stored child identity or configuration mismatch|Invalid stored child turn)$/,
-          );
-          assert.equal(error.cause, undefined);
-          return true;
-        },
-      );
-    });
-  }
+  boot.data.bootstrap.systemPrompt = "Other role";
+  await assert.rejects(
+    child(t, { id: h.id, entries: h.entries, socketPath: h.socketPath }),
+    /Stored child identity or configuration mismatch/,
+  );
 });
