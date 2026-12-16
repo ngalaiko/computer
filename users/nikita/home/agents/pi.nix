@@ -23,7 +23,7 @@ let
   webAccess = "npm:pi-web-access@${webAccessVersion}";
   settings = {
     defaultProvider = "openai-codex";
-    defaultModel = "gpt-6.2-sol";
+    defaultModel = "gpt-6.3-astra";
     defaultThinkingLevel = "medium";
     theme = "zenwritten";
     quietStartup = true;
