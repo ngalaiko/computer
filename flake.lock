@@ -17,27 +17,6 @@
         "type": "github"
       }
     },
-    "dash0-cli": {
-      "inputs": {
-        "flake-utils": "flake-utils",
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796921446,
-        "narHash": "sha256-0g7gWF/D+7Cgs5kWeS4aPl7OojaG8h32p4Ct9xVYix8=",
-        "owner": "dash0hq",
-        "repo": "dash0-cli",
-        "rev": "bad6e16ca3bf37e47c95b23ecb9c5974045d189c",
-        "type": "github"
-      },
-      "original": {
-        "owner": "dash0hq",
-        "repo": "dash0-cli",
-        "type": "github"
-      }
-    },
     "encore": {
       "inputs": {
         "nixpkgs": [
@@ -79,24 +58,6 @@
         "type": "github"
       }
     },
-    "flake-utils": {
-      "inputs": {
-        "systems": "systems"
-      },
-      "locked": {
-        "lastModified": 1794427683,
-        "narHash": "sha256-o7ey9gEilsxaifqJWnBDlYSKbNWYQYtKwDyXeZU2kaU=",
-        "owner": "numtide",
-        "repo": "flake-utils",
-        "rev": "cd489559845d81f673a12885576016c65cbe9363",
-        "type": "github"
-      },
-      "original": {
-        "owner": "numtide",
-        "repo": "flake-utils",
-        "type": "github"
-      }
-    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -115,27 +76,6 @@
         "owner": "nix-community",
         "ref": "release-26.05",
         "repo": "home-manager",
-        "type": "github"
-      }
-    },
-    "leaf": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs-unstable"
-        ]
-      },
-      "locked": {
-        "lastModified": 1797099011,
-        "narHash": "sha256-WSS0zgm12pLhmR0FFwlqHiri8GqJgOdU2nS/botGpSQ=",
-        "owner": "DeepanshuMishraa",
-        "repo": "leaf",
-        "rev": "7c7d1ff4740ec552ddd636fe590c6bad30762622",
-        "type": "github"
-      },
-      "original": {
-        "owner": "DeepanshuMishraa",
-        "ref": "v0.21.2",
-        "repo": "leaf",
         "type": "github"
       }
     },
@@ -233,7 +173,7 @@
         "nixpkgs": [
           "nixpkgs"
         ],
-        "systems": "systems_2"
+        "systems": "systems"
       },
       "locked": {
         "lastModified": 1797148173,
@@ -269,10 +209,8 @@
     },
     "root": {
       "inputs": {
-        "dash0-cli": "dash0-cli",
         "encore": "encore",
         "home-manager": "home-manager",
-        "leaf": "leaf",
         "mattpocock-skills": "mattpocock-skills",
         "nix-darwin": "nix-darwin",
         "nix-homebrew": "nix-homebrew",
@@ -305,21 +243,6 @@
       }
     },
     "systems": {
-      "locked": {
-        "lastModified": 1791244623,
-        "narHash": "sha256-uuanbkFk8a313Zfrxdcz8Us/yQtaxNnKJtX8v0ZPpd8=",
-        "owner": "nix-systems",
-        "repo": "default",
-        "rev": "d36eeed142f88b5a636f2e3856a53c61654cf29b",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-systems",
-        "repo": "default",
-        "type": "github"
-      }
-    },
-    "systems_2": {
       "locked": {
         "lastModified": 1791244623,
         "narHash": "sha256-uuanbkFk8a313Zfrxdcz8Us/yQtaxNnKJtX8v0ZPpd8=",

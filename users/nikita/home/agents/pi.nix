@@ -70,9 +70,7 @@ in
       "rex"
     ] (name: ./skills + "/${name}");
 
-  config.home.packages =
-    lib.optional (pkgs.stdenv.hostPlatform.system != "x86_64-darwin") pkgs.leaf-reader
-    ++ lib.optional (cfg.package != null) cfg.package;
+  config.home.packages = [ pkgs.leaf-reader ] ++ lib.optional (cfg.package != null) cfg.package;
 
   config.home.file = {
     ".pi/agent/settings.json".text = builtins.toJSON settings;

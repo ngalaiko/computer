@@ -1,7 +1,7 @@
-{ inputs, pkgs, ... }:
+{ pkgs, ... }:
 {
   programs.nixvim = {
-    package = inputs.neovim-nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.neovim-unwrapped;
+    package = pkgs.neovim-bin;
 
     # terraform tooling is mac-only; trivy alone is ~266M and unused remotely.
     lsp.servers.terraformls.enable = true;

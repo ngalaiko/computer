@@ -32,19 +32,10 @@
       url = "github:encoredev/encore-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # dash0 cli
-    dash0-cli = {
-      url = "github:dash0hq/dash0-cli";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # sqlite-backed shell history (atuin replacement)
     stinkpot = {
       url = "git+https://tangled.org/oppi.li/stinkpot";
       inputs.nixpkgs.follows = "nixpkgs";
-    };
-    leaf = {
-      url = "github:DeepanshuMishraa/leaf/v0.21.2";
-      inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
     rex-navigator-nvim = {
       url = "github:baggiponte/rex-navigator.nvim/f119e181a27030efda5a167e46fb58de4201ccbe";
@@ -90,18 +81,10 @@
       repoPackagesFor =
         system:
         let
-          pkgs = nixpkgs.legacyPackages.${system}.extend self.overlays.default;
+          pkgs = nixpkgs.legacyPackages.${system};
+          packages = import ./packages { inherit inputs pkgs; };
         in
-        lib.filterAttrs (_: lib.meta.availableOn pkgs.stdenv.hostPlatform) {
-          inherit (pkgs)
-            assistant-calendar
-            obsidian-headless
-            vault-sync
-            wherenow
-            ;
-        }
-        # Leaf needs unstable's Rust, which is unavailable on Intel Macs.
-        // lib.optionalAttrs (system != "x86_64-darwin") { inherit (pkgs) leaf-reader; };
+        lib.filterAttrs (_: lib.meta.availableOn pkgs.stdenv.hostPlatform) packages;
 
       treefmtFor =
         system: inputs.treefmt-nix.lib.evalModule nixpkgs.legacyPackages.${system} ./treefmt.nix;
