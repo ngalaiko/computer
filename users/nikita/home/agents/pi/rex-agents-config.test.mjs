@@ -21,6 +21,12 @@ const profile = {
   skills: true,
 };
 
+test("standalone Pi launches itself without the npm entrypoint", () => {
+  assert.deepEqual(resolvePiCommand("/opt/pi", {}, "/opt/pi/pi"), [
+    "/opt/pi/pi",
+  ]);
+});
+
 test("native launches reuse the running Pi installation without a PATH entry", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "rex-pi-package-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));

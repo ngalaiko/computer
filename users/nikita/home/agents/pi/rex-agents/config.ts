@@ -155,6 +155,9 @@ export function resolvePiCommand(
 ): string[] {
   if (env.PI_REX_AGENTS_PI_BINARY)
     return [findExecutable(env.PI_REX_AGENTS_PI_BINARY, env)];
+  // Standalone releases ship the executable instead of the npm entrypoint.
+  if (isAbsolute(runtime) && runtime === join(packageDir, "pi"))
+    return [runtime];
   const manifest = JSON.parse(
     readFileSync(join(packageDir, "package.json"), "utf8"),
   );
