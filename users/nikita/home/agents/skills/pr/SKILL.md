@@ -1,25 +1,38 @@
 ---
 name: pr
-description: Draft or update a pull request body, or summarize a change for human review. Explain what changed at the system level, including API contracts, database changes, and migration.
+description: Draft or update a pull request body, or summarize a change for human review. Explain behavior, compatibility, risk and verification.
 ---
 
 # PR and review summaries
 
-Review the full base-to-tip diff for the candidate, plus the issue or spec when available. Lead with what changed for users, consumers, or operators and why. Describe effects, not files. For a PR, write for someone who hasn't seen the conversation: link the issue or spec when available and flag reviewer focus or merge prerequisites.
+Read the full diff from the merge base to the candidate tip, the issue or spec, and any existing PR body. Check the code behind the claims. Use the actual PR target, defaulting to `trunk()` for local work.
 
-## Semantic change summary
+Lead with who is affected, what changes for them and why. Link the issue or spec when available. Write for a reviewer who hasn't seen the conversation. A small change may need only a paragraph and a verification note.
 
-Include only affected areas. Name each contract, schema, rule, or component and say what was added, removed, or changed.
+## What deserves attention
 
-- **APIs and events:** Name the endpoint or event. Separate schema changes from behavior changes (errors, status codes, side effects, access). Identify affected consumers and breaking changes.
-- **Database:** Name the tables, fields, and constraints that changed. Explain what happens to existing rows.
-- **Security:** State who can do what before and after. Identify changes to trust boundaries, data exposure, secrets, or input handling.
-- **Infrastructure:** Name the resources added, removed, or rewired. Explain changes to service dependencies, data flows, configuration, or deployment.
-- **Public interface and domain:** Describe changed CLI commands, screens, workflows, business rules, or state transitions as users encounter them.
-- **Billing:** Describe changes to metering, charges, or entitlements and who is affected.
+When there is real risk, put the likeliest serious failure near the top. Explain who would notice and what the reviewer should check. Flag merge or rollout prerequisites.
 
-When an existing contract changes, say whether migration is unnecessary, automatic, or manual. Identify who is affected, who acts, and whether rollback is safe. APIs, configuration, and defaults can require migration without any SQL.
+Always consider existing installations. If compatibility is in question, say whether migration is unnecessary, automatic or manual, and why. Describe the steps, who performs them and how to roll back. Consider stored data, formats, defaults, configuration and deployment order, not just SQL.
 
-For large changes, keep the overview first, then explain logical slices in review order (e.g. schema → API → UI). Link the smallest artifact that demonstrates each change: endpoint declaration and types, SQL migration, policy rule, or resource definition.
+Describe only affected areas, by effect rather than file name:
 
-Keep verification separate. Report checks actually run and any gaps. Drafting a PR body does not authorize publishing it.
+- **APIs and events:** Name the contract and its consumers. Separate request, response or payload changes from behavior such as errors, status codes, access and side effects. Call out breaking changes.
+- **Data:** Name changed tables, fields and constraints. Explain what happens to existing rows.
+- **Security:** Explain who can do what before and after. Identify relevant trust boundaries, exposed data, secret handling or new dependencies.
+- **Services and infrastructure:** Trace changes to callers, resources, dependencies and data flow. Distinguish what gets created, updated, replaced or removed.
+- **Product and billing:** Show the changed command, screen, workflow or business rule as users encounter it. Explain changes to metering, charges or entitlements.
+
+## Guide the review
+
+For a large change, give the overview first. Walk through logical slices in dependency order. Point to the contract, the decision that changes behavior and the edge worth checking. Skip the file inventory.
+
+Link the relevant words to the smallest code range that supports the claim. For schema changes, link the declaration and types rather than a handler body or generated client. Use commit permalinks for published code and repo-relative paths with `#L12-L20` for local review.
+
+Keep verification separate. State what was checked, the outcome and material gaps. Distinguish local results from CI. A test in the diff is not evidence that it passed.
+
+## Updating a draft
+
+Preserve accurate text and author context. Revise affected sections rather than appending a changelog. After a rebase or force-push, recheck the full diff, remove obsolete claims and refresh links and verification against the new tip.
+
+Drafting does not authorize publishing.
