@@ -146,6 +146,7 @@ export function registerChild(
     return (
       !stopped &&
       boot.placement !== "session" &&
+      boot.placement !== "tab" &&
       !expiring &&
       !uncertain &&
       !task &&

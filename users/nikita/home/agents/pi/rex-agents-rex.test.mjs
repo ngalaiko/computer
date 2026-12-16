@@ -191,6 +191,54 @@ test("transport failure means unknown, not gone", async () => {
 });
 
 test(
+  "task tab stays in the coordinator session and closes only its own splits",
+  { skip: process.env.PI_REX_LIVE_TEST !== "1" },
+  async () => {
+    const rex = createRex();
+    const parent = await rex.resolveParent();
+    const view = () =>
+      JSON.parse(
+        execFileSync("rex", ["session", "inspect", parent.sessionId, "--json"]),
+      );
+    const before = view();
+    const childId = randomUUID();
+    const task = await rex.launch({
+      parent,
+      childId,
+      tabName: "dispatch · T1",
+      command: ["/bin/sleep", "60"],
+      cwd: process.cwd(),
+    });
+    try {
+      assert.equal(task.sessionId, parent.sessionId);
+      assert.notEqual(task.windowId, before.active_window_id);
+      assert.equal(view().active_window_id, task.windowId);
+      execFileSync("rex", ["window", "rename", task.windowId, "T1 · Ready"]);
+      assert.deepEqual(
+        await rex.reconcile(parent, childId, task.label, "tab"),
+        task,
+      );
+      execFileSync("rex", [
+        "split",
+        "-b",
+        task.blockId,
+        "--focus=false",
+        "--",
+        "/bin/sleep",
+        "60",
+      ]);
+      execFileSync("rex", ["block", "close", task.blockId]);
+    } finally {
+      await rex.close(task);
+    }
+    assert.deepEqual(
+      view().windows.map((w) => w.window_id),
+      before.windows.map((w) => w.window_id),
+    );
+  },
+);
+
+test(
   "live dedicated Rex session owns its block across session renames",
   { skip: process.env.PI_REX_LIVE_TEST !== "1" },
   async () => {

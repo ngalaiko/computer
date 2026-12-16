@@ -155,6 +155,7 @@ export function createRex(
       childId,
       placementId = childId,
       sessionName,
+      tabName,
       label: requestedLabel,
       command,
       cwd,
@@ -168,12 +169,27 @@ export function createRex(
         /[\u0000-\u001f\u007f-\u009f]/.test(label)
       )
         throw new Error("Invalid Rex agent label");
-      if (sessionName) {
+      if (sessionName || tabName) {
         const block = {
           flavor: "com.superlogical.terminal.shell",
           label,
           options: { shell: "none", command, cwd },
         };
+        if (tabName) {
+          const result = await api(parent, "session.new_window", {
+            window_label: tabName,
+            idempotency_key: placementId,
+            layout: { block },
+          });
+          const pane = placed(await view(parent), parent).find(
+            (p: Pane) =>
+              p.windowId === result.window_id &&
+              p.blockId === result.block_ids?.[0] &&
+              p.label === label,
+          );
+          if (!pane) throw new Error("Rex task tab not found");
+          return { ...pane, placement: "tab" as const };
+        }
         const result = await run(parent.server, [
           "api",
           "call",
@@ -268,6 +284,8 @@ export function createRex(
         (p: Pane) => p.label === label,
       );
       if (matches.length > 1) throw new Error("Ambiguous Rex child ownership");
+      if (placement === "tab" && matches[0])
+        return { ...matches[0], placement };
       return matches[0];
     },
     async inspect(pane) {
@@ -295,6 +313,10 @@ export function createRex(
     },
     async reveal(pane) {
       if (!(await owned(pane))) throw new Error("Rex pane is gone");
+      if (pane.placement === "tab") {
+        await api(pane, "session.focus_block", { block_id: pane.blockId });
+        return;
+      }
       if (pane.placement === "session") {
         const clients = await run(pane.server, [
           "client",
@@ -328,10 +350,14 @@ export function createRex(
       try {
         const snapshot = await view(pane);
         if (!(await owned(pane, snapshot))) {
-          if (pane.placement !== "session") return;
           // The worker can exit while its Leaf split keeps the task window alive.
-          if (!snapshot.windows.some((w: any) => w.window_id === pane.windowId))
-            throw new Error("Cannot verify Rex task session ownership");
+          const remains = snapshot.windows.some(
+            (w: any) => w.window_id === pane.windowId,
+          );
+          if (pane.placement === "session") {
+            if (!remains)
+              throw new Error("Cannot verify Rex task session ownership");
+          } else if (pane.placement !== "tab" || !remains) return;
         }
       } catch (error) {
         try {
@@ -340,6 +366,16 @@ export function createRex(
           /* Preserve ownership uncertainty. */
         }
         throw error;
+      }
+      if (pane.placement === "tab") {
+        await api(pane, "session.close_window", { window_id: pane.windowId });
+        if (
+          (await view(pane)).windows.some(
+            (w: any) => w.window_id === pane.windowId,
+          )
+        )
+          throw new Error("Rex tab closure was not confirmed");
+        return;
       }
       if (pane.placement === "session") {
         await api(pane, "session.destroy");

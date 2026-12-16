@@ -69,6 +69,8 @@ function setup(t, options = {}) {
           entries.some((e) => e.data?.identity.childId === input.childId),
           "intent precedes launch",
         );
+        const boot = launches.at(-1).bootstrap;
+        if (boot.placement === "tab") assert.equal(input.tabName, boot.name);
         const pane = {
           ...deps.parent,
           windowId: "window",
@@ -343,27 +345,29 @@ test("saved-session failures retain results but disable resume until recovery su
   assert.equal(restored.error, undefined);
 });
 
-test("resume closes a surviving task session before replacing its exited worker", async (t) => {
-  const h = setup(t);
-  nativeRecovery(h);
-  const c = h.make();
-  await c.start(h.ctx);
-  const child = await spawn(c, { placement: "session" });
-  h.children.get(child.id).finish(child.turn.commandId, "Done");
-  const old = h.panes.get(child.id);
-  const inspect = h.deps.rex.inspect;
-  h.deps.rex.inspect = async (pane) =>
-    pane.blockId === old.blockId ? "gone" : inspect(pane);
-  await reconcile(h, c);
-  const launch = h.deps.rex.launch;
-  h.deps.rex.launch = async (input) => {
-    assert.ok(!h.panes.has(child.id));
-    return launch(input);
-  };
-  const next = await c.resume({ id: child.id, message: "Continue" });
-  assert.notEqual(next.rexBlockId, old.blockId);
-  assert.equal(next.placement, "session");
-});
+for (const placement of ["tab", "session"])
+  test(`resume closes a surviving task ${placement} before replacing its exited worker`, async (t) => {
+    const h = setup(t);
+    nativeRecovery(h);
+    const c = h.make();
+    await c.start(h.ctx);
+    const child = await spawn(c, { placement });
+    assert.equal(child.rexWindowId, h.panes.get(child.id).windowId);
+    h.children.get(child.id).finish(child.turn.commandId, "Done");
+    const old = h.panes.get(child.id);
+    const inspect = h.deps.rex.inspect;
+    h.deps.rex.inspect = async (pane) =>
+      pane.blockId === old.blockId ? "gone" : inspect(pane);
+    await reconcile(h, c);
+    const launch = h.deps.rex.launch;
+    h.deps.rex.launch = async (input) => {
+      assert.ok(!h.panes.has(child.id));
+      return launch(input);
+    };
+    const next = await c.resume({ id: child.id, message: "Continue" });
+    assert.notEqual(next.rexBlockId, old.blockId);
+    assert.equal(next.placement, placement);
+  });
 
 test("explicit resume reopens the same native session and submits only a new message", async (t) => {
   const h = setup(t);

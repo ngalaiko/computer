@@ -15,7 +15,7 @@ Launch up to four independent writers, leaving capacity for reviews when needed.
 ```json
 {
   "profile": "worker",
-  "placement": "session",
+  "placement": "tab",
   "name": "auth · T1 · Working",
   "cwd": "/absolute/path/to/T1",
   "thinking": "medium",
@@ -23,9 +23,9 @@ Launch up to four independent writers, leaving capacity for reviews when needed.
 }
 ```
 
-Use `agent_spawn`. Prefer Sol for implementation, high thinking for difficult tasks, and `small-worker` for mechanical edits. Explorers and reviewers use the default float placement. The coordinator handles external tools and delegation.
+Use `agent_spawn` with `placement: "tab"` for every writer. Prefer Sol for implementation, high thinking for difficult tasks, and `small-worker` for mechanical edits. Explorers and reviewers use the default float placement. The coordinator handles external tools and delegation.
 
-Record child ID, rexSessionId, rexBlockId and workspace in the plan. Rename task sessions by ID as state changes: `rex session rename "$session" "$key · $id · Ready"`. Leave the worker block label intact. Keep task services in the worker session. Results arrive automatically.
+Verify `rexSessionId` matches the coordinator and record the child ID, `rexWindowId`, `rexBlockId` and workspace in the plan. Rename the task tab by `rexWindowId` as state changes: `rex window rename "$window" "$key · $id · Ready"`. Leave the worker block label intact. Keep task services in the worker tab. Results arrive automatically.
 
 ## Review
 
@@ -38,7 +38,7 @@ rex split -s "$session" -b "$block" --split=right --focus=false --label "$id dif
 
 Use the worker’s Rex IDs for the split. Replace the previous task diff on revision rather than stacking viewers. Present a compact inbox in Pi: task, outcome, tests and open questions.
 
-For “show T1”, record the displayed task, base and tip separately from the latest candidate. Run `leaf review --reply-to "$REX_BLOCK" --patch "$patch"` beside the coordinator and end the turn. Keep one review open at a time.
+Whenever the operator asks to see a diff (e.g. “show T1”), use the Leaf skill. Record the displayed task, base and tip separately from the latest candidate. Run `leaf review --reply-to "$REX_BLOCK" --patch "$patch"` beside the coordinator and end the turn. Keep one review open at a time.
 
 A Leaf verdict applies only to that displayed patch. “Accept T1” refers to the candidate last shown to the operator. Check the worker’s current parent and tip against those IDs. If either differs, present the new patch for approval instead. Send feedback to the same worker with `agent_send` in followUp mode.
 

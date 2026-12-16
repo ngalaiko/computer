@@ -1,6 +1,6 @@
 # Plan
 
-Use the installed Rex and Jujutsu skills. Resolve the coordinator with `rex whoami --json`. A project owns one coordinator session and one session per dispatched task, not tabs. Pick a short project key. Rename the coordinator `rex session rename "$session" "$key · Coordinator"`.
+Use the installed Rex and Jujutsu skills. Resolve the coordinator with `rex whoami --json`. Keep the coordinator and all dispatched tasks in one Rex session, each in its own tab. Pick a short project key. Rename the coordinator `rex session rename "$session" "$key · Coordinator"`.
 
 Keep one plan at `~/.pi/agent/dispatch/<key>/plan.md`. Record the repository, coordinator Rex session and block IDs, native Pi session file (`$PI_SESSION_FILE`), JJ base and integrated tip. Unless the operator specifies a base, pin `trunk()` once with `jj log -r 'trunk()' --no-graph -T commit_id`. Use that commit as the initial integrated tip. Leave the source working copy alone.
 
@@ -19,7 +19,7 @@ Run `leaf plan --reply-to "$REX_BLOCK" "$plan"` from the coordinator. End the tu
 
 Read the plan for this repository. Worker control belongs to the original Pi conversation, not the Rex session. If the session file differs, have the operator reopen it with `pi --session "$saved_file"` from the project directory. Refresh the coordinator’s Rex IDs there.
 
-Match `agent_status`, Rex sessions and JJ workspaces to the plan. Reuse live workers. Resume a closed worker only if it still has work. Use `agent_resume` with a new instruction and record its new Rex IDs. Check the actual diff before repeating interrupted work.
+Match `agent_status`, Rex task tabs and JJ workspaces to the plan. Reuse live workers. Resume a closed worker only if it still has work. Use `agent_resume` with a new instruction and record its new Rex IDs. Check the actual diff before repeating interrupted work.
 
 Reconcile [pending integration](execution.md#integrate) before dispatch or cleanup. Compare the integration workspace’s `@-` with the recorded tips:
 

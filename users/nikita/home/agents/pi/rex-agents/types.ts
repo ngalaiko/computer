@@ -12,7 +12,7 @@ export type Identity = {
   childSessionId: string;
   token: string;
 };
-export type Placement = "float" | "session";
+export type Placement = "float" | "tab" | "session";
 export type Bootstrap = Identity & {
   placement?: Placement;
   name?: string;
@@ -84,6 +84,7 @@ export interface Rex {
     childId: string;
     placementId?: string;
     sessionName?: string;
+    tabName?: string;
     label?: string;
     command: string[];
     cwd: string;
