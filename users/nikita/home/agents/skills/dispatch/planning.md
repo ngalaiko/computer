@@ -1,0 +1,20 @@
+# Plan
+
+Use the installed Rex and Jujutsu skills. Resolve the coordinator with `rex whoami --json`. A project owns one coordinator session and one session per dispatched task, not tabs. Pick a short project key. Rename the coordinator `rex session rename "$session" "$key · Coordinator"`.
+
+Keep one plan at `~/.pi/agent/dispatch/<key>/plan.md`. Record the repository, coordinator session and Pi block, intended JJ base and current integrated tip. Unless the operator specifies a base, pin `trunk()` once with `jj log -r 'trunk()' --no-graph -T commit_id`. Use that commit as the initial integrated tip. Leave the source working copy alone.
+
+Understand the code and tests. Use explorer floats for independent questions. For research, ask for evidence, tradeoffs and diagrams where useful. Research can end with a report instead of implementation.
+
+Break the work into numbered tasks that each deliver a reviewable improvement. Specify the outcome, dependencies and how to prove it. Keep overlapping changes serial. Avoid both mechanical fragments and mega-diffs.
+
+| ID | Outcome | Needs | Evidence | State |
+| --- | --- | --- | --- | --- |
+| T1 | Parse existing tokens | — | Compatibility tests | Ready to start |
+| T2 | Validate incoming requests | T1 | Rejection cases | Waiting |
+
+Run `leaf plan --reply-to "$REX_BLOCK" "$plan"` from the coordinator. End the turn. Refine the plan from feedback. An approved plan or explicit dispatch instruction starts execution. Skip a second approval for a plan the operator already approved.
+
+## Resume
+
+Read the plan and match it to the repository. Check `agent_status`, Rex sessions and JJ workspaces against the recorded IDs. Reuse live workers. Use `agent_resume` for a closed worker with a new instruction. Check the actual diff before repeating interrupted work. Continue from the first unfinished task.

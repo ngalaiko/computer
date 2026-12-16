@@ -20,4 +20,4 @@ For long-running local services, use `rex do process_start -s "$REX_BLOCK" -b "$
 
 For human plan or diff review, run `leaf plan FILE` or `leaf review [SOURCE]` from the Pi shell in Rex. For Jujutsu diffs, export with `jj diff --git` and use `leaf review --patch FILE`. End the turn after opening Leaf; the verdict arrives as a new message when the operator presses `S`.
 
-Feature workflow rules apply only after explicit `/skill:playbook` activation for the task. A verified coordinator resuming that task inherits activation.
+`/skill:playbook` and `/skill:dispatch` are independent, explicit-only workflows. A coordinator resuming a task inherits its selected workflow.

@@ -63,6 +63,7 @@ in
       writing-for-agents = lib.mkDefault "${inputs.mattpocock-skills}/skills/productivity/writing-for-agents";
     }
     // lib.genAttrs [
+      "dispatch"
       "jujutsu"
       "playbook"
       "pr"
