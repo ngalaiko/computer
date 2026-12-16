@@ -29,7 +29,7 @@ Record child ID, rexSessionId, rexBlockId and workspace in the plan. Rename task
 
 ## Review
 
-When a worker finishes, inspect its change and evidence. Snapshot with `jj status` in the worker workspace. Record the full tip from `jj log -r @ --no-graph -T commit_id`. Export each candidate to its own absolute patch path such as `T1-<tip>.patch`.
+When a worker finishes, inspect its change and evidence. Snapshot with `jj status` in the worker workspace. Record the full tip from `jj log -r @ --no-graph -T commit_id`. Keep each patch immutable, e.g. `T1-<base>-<tip>.patch`. Record the task, full base and tip IDs, and patch path presented in the inbox.
 
 ```sh
 jj diff --git --from "$base" --to "$tip" > "$patch"
@@ -38,14 +38,22 @@ rex split -s "$session" -b "$block" --split=right --focus=false --label "$id dif
 
 Use the worker’s Rex IDs for the split. Replace the previous task diff on revision rather than stacking viewers. Present a compact inbox in Pi: task, outcome, tests and open questions.
 
-For “show T1”, run `leaf review --reply-to "$REX_BLOCK" --patch "$patch"` beside the coordinator and end the turn. Review one patch at a time so feedback has a clear target. Send requested changes to the worker with `agent_send` in followUp mode. The operator can also work directly in the task session. Refresh the snapshot after edits.
+For “show T1”, record the displayed task, base and tip separately from the latest candidate. Run `leaf review --reply-to "$REX_BLOCK" --patch "$patch"` beside the coordinator and end the turn. Keep one review open at a time.
+
+A Leaf verdict applies only to that displayed patch. “Accept T1” refers to the candidate last shown to the operator. Check the worker’s current parent and tip against those IDs. If either differs, present the new patch for approval instead. Send feedback to the same worker with `agent_send` in followUp mode.
 
 ## Integrate
 
-On Leaf approval or “accept T1”, give a fresh `reviewer` float the brief and exact base and tip for [adversarial review](prompts.md). Prefer `claude-code/claude-fable-5-1` when available, otherwise use the reviewer default. Resolve substantive findings with the worker and show the revised change.
+Record the approved task, base and tip. Give a fresh `reviewer` float the brief and exact base and tip for [adversarial review](prompts.md). Prefer `claude-code/claude-fable-5-1` when available, otherwise use the reviewer default. Resolve substantive findings with the worker and show the revised change.
 
-Integrate one accepted change at a time. In the idle worker workspace, confirm @ still matches the reviewed tip. If the stack advanced, rebase with `jj rebase -r @ -o "$integrated"`. Check conflicts and rerun affected tests. Return changed behavior for review.
+Integrate one change at a time. Confirm the worker is idle and still at the approved revision. Mark the task pending in the plan with its JJ change ID and previous integrated tip.
 
-Describe the atomic change with `jj describe -m "$message"`. Record its full commit ID and change ID. In the clean integration workspace run `jj new "$accepted"` to advance onto it. Check the combined diff and tests. Update the plan and unblock dependents.
+1. In the worker workspace, rebase onto the integrated tip if needed with `jj rebase -r @ -o "$integrated"`. Check conflicts and rerun affected tests. If `jj interdiff --from "$approved" --to @` shows edits or behavior changed, return the revised candidate for review.
+2. Run `jj commit -m "$message"` to leave the worker on an empty child. Record the full accepted commit ID from `@-`. Check `jj interdiff --from "$approved" --to @-` is empty before advancing. Return unexpected edits for review.
+3. In the clean integration workspace, advance with `jj new "$accepted"`. Check the combined diff and tests. On failure keep the integration pending and dependents blocked. On success update the integrated tip, clear pending and unblock dependents.
 
-After successful integration, close the dedicated session with `agent_stop`. Forget the worker workspace with `jj workspace forget "$key-$id"` and remove its task directory. Keep the integration workspace and plan. Report the final tip, changes and checks.
+## Cleanup
+
+After integration, use `agent_status` to confirm the worker is idle before `agent_stop`. Leave active work alone. After shutdown, snapshot the worker workspace again. Its `@-` must be the accepted commit and `@` empty. Compare files on disk, including ignored files outside `.jj/`, against `jj file list`. Preserve the workspace and report any extra work or files.
+
+For a clean task, run `jj workspace remove "$key-$id"` from the integration workspace. Keep the integration workspace and plan. Report the final tip, changes and checks.
