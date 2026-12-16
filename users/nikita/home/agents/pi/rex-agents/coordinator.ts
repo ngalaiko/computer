@@ -1,3 +1,4 @@
+import { interruptTurn } from "./ledger.ts";
 import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
@@ -612,13 +613,8 @@ export function createCoordinator(deps: Dependencies) {
     const state = states.get(record.identity.childId);
     if (state) {
       state.busy = false;
-      for (const turn of state.turns) {
-        if (turn.status === "queued" || turn.status === "running") {
-          turn.status = "unknown";
-          turn.error = "Child pane closed or process exited; not replayed";
-          delete turn.result;
-        }
-      }
+      for (const turn of state.turns)
+        interruptTurn(turn, "Child pane closed or process exited");
     }
     const incarnation = placement(record);
     if (

@@ -12,6 +12,14 @@ export type CommandRecord = {
 };
 const PREVIEW = 256 * 1024;
 
+export function interruptTurn(turn: Turn | undefined, reason: string): boolean {
+  if (turn?.status !== "queued" && turn?.status !== "running") return false;
+  turn.status = "unknown";
+  turn.error = `${reason}; not replayed`;
+  delete turn.result;
+  return true;
+}
+
 function validCommandRecord(data: unknown): data is CommandRecord {
   if (
     !object(data) ||

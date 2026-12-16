@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { open, realpath } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
-import { foldManagedBranch } from "./ledger.ts";
+import { foldManagedBranch, interruptTurn } from "./ledger.ts";
 import type { Bootstrap, ChildState, RecordState } from "./types.ts";
 import { object, text } from "./wire.ts";
 
@@ -112,13 +112,8 @@ export function createRecovery(
       const turns = [...commands.values()].flatMap((command) =>
         command.turn ? [command.turn] : [],
       );
-      for (const turn of turns) {
-        if (turn.status === "queued" || turn.status === "running") {
-          turn.status = "unknown";
-          turn.error = "Child execution interrupted; not replayed";
-          delete turn.result;
-        }
-      }
+      for (const turn of turns)
+        interruptTurn(turn, "Child execution interrupted");
       return {
         bootstrap,
         state: {

@@ -16,7 +16,7 @@ import {
   VERSION,
 } from "./types.ts";
 import type { Bootstrap, ChildState, Identity } from "./types.ts";
-import { foldManagedBranch } from "./ledger.ts";
+import { foldManagedBranch, interruptTurn } from "./ledger.ts";
 import type { CommandRecord } from "./ledger.ts";
 import {
   channel,
@@ -126,6 +126,10 @@ export function registerChild(
     | undefined;
   function persist(record: CommandRecord) {
     pi.appendEntry(TURN_ENTRY, structuredClone(record));
+  }
+  function interruptPending(reason: string) {
+    for (const record of records.values())
+      if (interruptTurn(record.turn, reason)) persist(record);
   }
   function stopIdleTimer() {
     if (idleTimer) clearTimeout(idleTimer);
@@ -539,16 +543,7 @@ export function registerChild(
         model: state.model,
         thinking: state.thinking,
       });
-    for (const record of records.values()) {
-      if (
-        record.turn?.status === "queued" ||
-        record.turn?.status === "running"
-      ) {
-        record.turn.status = "unknown";
-        record.turn.error = "Child runtime replaced; not replayed";
-        persist(record);
-      }
-    }
+    interruptPending("Child runtime replaced");
     server = createServer((socket) => {
       if (stopped || sockets.size >= 8) {
         socket.destroy();
@@ -636,16 +631,7 @@ export function registerChild(
     stopIdleTimer();
     if (dispatchTimer) clearImmediate(dispatchTimer);
     acknowledgeStart();
-    for (const record of records.values()) {
-      if (
-        record.turn?.status === "running" ||
-        record.turn?.status === "queued"
-      ) {
-        record.turn.status = "unknown";
-        record.turn.error = "Child runtime stopped; not replayed";
-        persist(record);
-      }
-    }
+    interruptPending("Child runtime stopped");
     queue.length = 0;
     task = undefined;
     broadcast();
