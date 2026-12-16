@@ -2,9 +2,10 @@ import { execFile, spawn } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { promisify } from "node:util";
-import type { Parent, Pane, Rex } from "./types.ts";
+import type { Parent, Pane, Placement, Rex } from "./types.ts";
 
 const execute = promisify(execFile);
+const taskWindow = (id: string) => `Pi · ${id.slice(0, 8)}`;
 export function findExecutable(name: string, env = process.env): string {
   for (const candidate of isAbsolute(name)
     ? [name]
@@ -117,8 +118,8 @@ export function createRex(
   };
   const sessionAbsent = async (pane: { sessionId: string; server: string }) =>
     !(await sessions(pane.server)).some((s) => s.session_id === pane.sessionId);
-  const owned = async (pane: Pane) => {
-    const current = placed(await view(pane), pane).find(
+  const owned = async (pane: Pane, snapshot?: any) => {
+    const current = placed(snapshot ?? (await view(pane)), pane).find(
       (p: Pane) => p.blockId === pane.blockId,
     );
     if (!current) return undefined;
@@ -180,7 +181,9 @@ export function createRex(
           JSON.stringify({
             label: sessionName,
             idempotency_key: placementId,
-            initial_windows: [{ layout: { block } }],
+            initial_windows: [
+              { window_label: taskWindow(placementId), layout: { block } },
+            ],
           }),
         ]);
         const session = { server: parent.server, sessionId: result.session_id };
@@ -227,18 +230,24 @@ export function createRex(
       parent: Parent,
       childId: string,
       label = `rex-agent-${childId}`,
-      sessionName?: string,
+      placement?: Placement,
     ) {
       if (!label.endsWith(childId))
         throw new Error("Rex label does not identify this child");
-      if (sessionName) {
+      if (placement === "session") {
         const matches: Pane[] = [];
         for (const s of await sessions(parent.server)) {
-          if (s.label !== sessionName || s.session_id === parent.sessionId)
-            continue;
+          if (s.session_id === parent.sessionId) continue;
           const session = { server: parent.server, sessionId: s.session_id };
-          for (const p of placed(await view(session), session)) {
-            if (p.label === label) matches.push({ ...p, placement: "session" });
+          const snapshot = await view(session);
+          for (const p of placed(snapshot, session)) {
+            if (p.label !== label) continue;
+            const window = snapshot.windows.find(
+              (w: any) => w.window_id === p.windowId,
+            );
+            if (window.label !== taskWindow(childId))
+              throw new Error("Rex task window ownership changed");
+            matches.push({ ...p, placement });
           }
         }
         if (matches.length > 1) throw new Error("Ambiguous Rex task session");
@@ -317,7 +326,13 @@ export function createRex(
     },
     async close(pane) {
       try {
-        if (!(await owned(pane))) return;
+        const snapshot = await view(pane);
+        if (!(await owned(pane, snapshot))) {
+          if (pane.placement !== "session") return;
+          // The worker can exit while its Leaf split keeps the task window alive.
+          if (!snapshot.windows.some((w: any) => w.window_id === pane.windowId))
+            throw new Error("Cannot verify Rex task session ownership");
+        }
       } catch (error) {
         try {
           if (await sessionAbsent(pane)) return;

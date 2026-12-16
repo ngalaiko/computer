@@ -92,7 +92,7 @@ export interface Rex {
     parent: Parent,
     childId: string,
     label?: string,
-    sessionName?: string,
+    placement?: Placement,
   ): Promise<Pane | undefined>;
   inspect(pane: Pane): Promise<PaneState>;
   reveal(pane: Pane): Promise<void>;

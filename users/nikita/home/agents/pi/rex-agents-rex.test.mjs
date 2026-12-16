@@ -232,10 +232,6 @@ test(
     });
     try {
       assert.notEqual(task.sessionId, parent.sessionId);
-      assert.deepEqual(
-        await rex.reconcile(parent, childId, task.label, sessionName),
-        task,
-      );
       execFileSync("rex", [
         "--server",
         parent.server,
@@ -244,10 +240,41 @@ test(
         task.sessionId,
         "dispatch · T1 · Ready",
       ]);
+      assert.deepEqual(
+        await rex.reconcile(parent, childId, task.label, "session"),
+        task,
+      );
       assert.equal(await rex.inspect(task), "alive");
       await assert.rejects(
         rex.close({ ...task, label: "different" }),
         /ownership/,
+      );
+      const run = (...args) =>
+        execFileSync("rex", ["--server", parent.server, ...args], {
+          encoding: "utf8",
+        });
+      run(
+        "split",
+        "-s",
+        task.sessionId,
+        "-b",
+        task.blockId,
+        "--focus=false",
+        "--",
+        "/bin/sleep",
+        "60",
+      );
+      run("block", "close", "-s", task.sessionId, task.blockId);
+      assert.equal(await rex.inspect(task), "gone");
+      await assert.rejects(
+        rex.close({ ...task, windowId: "unrelated" }),
+        /ownership/,
+      );
+      await rex.close(task);
+      assert.ok(
+        !JSON.parse(run("ls", "--json")).sessions.some(
+          (s) => s.session_id === task.sessionId,
+        ),
       );
     } finally {
       await rex.close(task);

@@ -367,6 +367,28 @@ test("session placement and name survive stop and resume", async (t) => {
   );
 });
 
+test("resume closes a surviving task session before replacing its exited worker", async (t) => {
+  const h = setup(t);
+  nativeRecovery(h);
+  const c = h.make();
+  await c.start(h.ctx);
+  const child = await spawn(c, { placement: "session" });
+  h.children.get(child.id).finish(child.turn.commandId, "Done");
+  const old = h.panes.get(child.id);
+  const inspect = h.deps.rex.inspect;
+  h.deps.rex.inspect = async (pane) =>
+    pane.blockId === old.blockId ? "gone" : inspect(pane);
+  await reconcile(h, c);
+  const launch = h.deps.rex.launch;
+  h.deps.rex.launch = async (input) => {
+    assert.ok(!h.panes.has(child.id));
+    return launch(input);
+  };
+  const next = await c.resume({ id: child.id, message: "Continue" });
+  assert.notEqual(next.rexBlockId, old.blockId);
+  assert.equal(next.placement, "session");
+});
+
 test("explicit resume reopens the same native session and submits only a new message", async (t) => {
   const h = setup(t);
   nativeRecovery(h);

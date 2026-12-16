@@ -116,8 +116,15 @@ export function createCoordinator(deps: Dependencies) {
       clearTimeout(timeout!);
     }
   }
-  function taskSession(record: RecordState) {
-    return record.placement === "session" ? record.name : undefined;
+  function locate(record: RecordState, parent = record.parent) {
+    return bounded(
+      deps.rex.reconcile(
+        parent,
+        placement(record),
+        record.label,
+        record.placement,
+      ),
+    );
   }
   function placement(record: RecordState) {
     return (
@@ -524,7 +531,7 @@ export function createCoordinator(deps: Dependencies) {
           parent: record.parent,
           childId: id,
           placementId: placement(record),
-          sessionName: taskSession(record),
+          sessionName: record.placement === "session" ? record.name : undefined,
           label: record.label,
           cwd: record.cwd,
           command: deps.launchCommand(profile, bootstrap, {
@@ -657,14 +664,7 @@ export function createCoordinator(deps: Dependencies) {
           record.status !== "stopped" &&
           record.status !== "exited"
         ) {
-          const pane = await bounded(
-            deps.rex.reconcile(
-              record.parent,
-              placement(record),
-              record.label,
-              taskSession(record),
-            ),
-          );
+          const pane = await locate(record);
           active(g);
           if (pane) {
             record.pane = pane;
@@ -901,14 +901,7 @@ export function createCoordinator(deps: Dependencies) {
           parents.push(deps.parent);
         for (const parent of parents) {
           if (record.placement === "session" && record.pane) break;
-          const found = await bounded(
-            deps.rex.reconcile(
-              parent,
-              placement(record),
-              record.label,
-              taskSession(record),
-            ),
-          );
+          const found = await locate(record, parent);
           active(g);
           if (!found) continue;
           const expected = record.pane ?? discovered;
@@ -1035,14 +1028,7 @@ export function createCoordinator(deps: Dependencies) {
         }
         try {
           if (!record.pane) {
-            const pane = await bounded(
-              deps.rex.reconcile(
-                record.parent,
-                placement(record),
-                record.label,
-                taskSession(record),
-              ),
-            );
+            const pane = await locate(record);
             active(g);
             record.pane = pane;
             save(record, g);
