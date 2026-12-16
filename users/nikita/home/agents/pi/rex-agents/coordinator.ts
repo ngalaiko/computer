@@ -8,6 +8,7 @@ import type {
   ChildState,
   Parent,
   PaneState,
+  Placement,
   Profile,
   RecordState,
   Rex,
@@ -115,6 +116,9 @@ export function createCoordinator(deps: Dependencies) {
       clearTimeout(timeout!);
     }
   }
+  function taskSession(record: RecordState) {
+    return record.placement === "session" ? record.name : undefined;
+  }
   function placement(record: RecordState) {
     return (
       /^\/tmp\/pi-rex-([0-9a-f-]{36})\.sock$/i.exec(record.socketPath)?.[1] ??
@@ -183,6 +187,9 @@ export function createCoordinator(deps: Dependencies) {
     return {
       id: record.identity.childId,
       name: record.name ?? record.profile,
+      placement: record.placement ?? "float",
+      rexSessionId: record.pane?.sessionId,
+      rexBlockId: record.pane?.blockId,
       profile: record.profile,
       cwd: record.cwd,
       state: record.status === "ready" && state?.busy ? "busy" : record.status,
@@ -506,6 +513,7 @@ export function createCoordinator(deps: Dependencies) {
     const bootstrap: Bootstrap = {
       ...record.identity,
       name: record.name,
+      placement: record.placement,
       socketPath: record.socketPath,
       systemPrompt: profile.systemPrompt,
       tools: [...record.tools],
@@ -516,6 +524,7 @@ export function createCoordinator(deps: Dependencies) {
           parent: record.parent,
           childId: id,
           placementId: placement(record),
+          sessionName: taskSession(record),
           label: record.label,
           cwd: record.cwd,
           command: deps.launchCommand(profile, bootstrap, {
@@ -649,7 +658,12 @@ export function createCoordinator(deps: Dependencies) {
           record.status !== "exited"
         ) {
           const pane = await bounded(
-            deps.rex.reconcile(record.parent, placement(record), record.label),
+            deps.rex.reconcile(
+              record.parent,
+              placement(record),
+              record.label,
+              taskSession(record),
+            ),
           );
           active(g);
           if (pane) {
@@ -782,6 +796,7 @@ export function createCoordinator(deps: Dependencies) {
     spawn(
       input: {
         profile?: string;
+        placement?: Placement;
         task: string;
         name?: string;
         cwd?: string;
@@ -837,6 +852,7 @@ export function createCoordinator(deps: Dependencies) {
         const record: RecordState = {
           version: VERSION,
           name,
+          placement: input.placement,
           label: `${name} · ${identity.childId}`,
           identity,
           socketPath: `/tmp/pi-rex-${identity.childId}.sock`,
@@ -884,8 +900,14 @@ export function createCoordinator(deps: Dependencies) {
         )
           parents.push(deps.parent);
         for (const parent of parents) {
+          if (record.placement === "session" && record.pane) break;
           const found = await bounded(
-            deps.rex.reconcile(parent, placement(record), record.label),
+            deps.rex.reconcile(
+              parent,
+              placement(record),
+              record.label,
+              taskSession(record),
+            ),
           );
           active(g);
           if (!found) continue;
@@ -1018,6 +1040,7 @@ export function createCoordinator(deps: Dependencies) {
                 record.parent,
                 placement(record),
                 record.label,
+                taskSession(record),
               ),
             );
             active(g);

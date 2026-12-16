@@ -136,9 +136,12 @@ export default async function (pi: ExtensionAPI) {
     name: "agent_spawn",
     label: "Spawn Rex agent",
     description:
-      "Delegate a self-contained task to a fresh native Pi in a minimized floating pane. Defaults to a copy of the current model, thinking level, and active built-in tools, without conversation history, extension tools, or MCP. Use a profile name from subagents/*.md for a named role. Specify worker thinking explicitly. Results arrive automatically. No nested delegation or worktrees.",
+      "Delegate a self-contained task to a fresh native Pi in a minimized float (default) or a persistent dedicated Rex session. Defaults to a copy of the current model, thinking level, and active built-in tools, without conversation history, extension tools, or MCP. Use a profile name from subagents/*.md for a named role. Specify worker thinking explicitly. Results arrive automatically. No nested delegation or worktrees.",
     parameters: Type.Object({
       profile: Type.Optional(Type.String()),
+      placement: Type.Optional(
+        Type.Union([Type.Literal("float"), Type.Literal("session")]),
+      ),
       name: Type.Optional(
         Type.String({
           minLength: 1,
@@ -191,7 +194,7 @@ export default async function (pi: ExtensionAPI) {
     name: "agent_resume",
     label: "Resume Rex agent",
     description:
-      "Resume a saved child conversation with an explicit new message. A stopped or exited child reopens its native Pi session in a new floating pane; a live child is reused. Never replays an interrupted or uncertain task. Preserves saved prompt, model, and tool restrictions.",
+      "Resume a saved child conversation with an explicit new message. A stopped or exited child reopens its native Pi session in its original placement mode; a live child is reused. Never replays an interrupted or uncertain task. Preserves saved prompt, model, and tool restrictions.",
     parameters: Type.Object({
       id: Type.String(),
       message: Type.String({ minLength: 1, maxLength: 65536 }),
@@ -204,7 +207,7 @@ export default async function (pi: ExtensionAPI) {
     name: "agent_stop",
     label: "Stop Rex agent",
     description:
-      "Cancel a child and close only its verified owned Rex pane. Finished idle children auto-close after ten minutes; native history remains resumable with agent_resume.",
+      "Cancel a child and close its verified Rex float or entire dedicated task session. Finished idle floats auto-close after ten minutes; native history remains resumable with agent_resume.",
     parameters: Type.Object({ id: Type.String() }),
     executionMode: "sequential",
     execute: async (_id, params) =>

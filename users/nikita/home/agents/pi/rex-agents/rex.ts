@@ -104,8 +104,8 @@ export function createRex(
       });
     });
   };
-  const sessionAbsent = async (pane: { sessionId: string; server: string }) => {
-    const result = await run(pane.server, ["ls", "--json"]);
+  const sessions = async (server: string) => {
+    const result = await run(server, ["ls", "--json"]);
     if (
       !Array.isArray(result.sessions) ||
       result.sessions.some(
@@ -113,10 +113,10 @@ export function createRex(
       )
     )
       throw new Error("Malformed Rex session listing");
-    return !result.sessions.some(
-      (session: any) => session.session_id === pane.sessionId,
-    );
+    return result.sessions as { session_id: string; label: string }[];
   };
+  const sessionAbsent = async (pane: { sessionId: string; server: string }) =>
+    !(await sessions(pane.server)).some((s) => s.session_id === pane.sessionId);
   const owned = async (pane: Pane) => {
     const current = placed(await view(pane), pane).find(
       (p: Pane) => p.blockId === pane.blockId,
@@ -153,6 +153,7 @@ export function createRex(
       parent,
       childId,
       placementId = childId,
+      sessionName,
       label: requestedLabel,
       command,
       cwd,
@@ -166,6 +167,36 @@ export function createRex(
         /[\u0000-\u001f\u007f-\u009f]/.test(label)
       )
         throw new Error("Invalid Rex agent label");
+      if (sessionName) {
+        const block = {
+          flavor: "com.superlogical.terminal.shell",
+          label,
+          options: { shell: "none", command, cwd },
+        };
+        const result = await run(parent.server, [
+          "api",
+          "call",
+          "session.create",
+          JSON.stringify({
+            label: sessionName,
+            idempotency_key: placementId,
+            initial_windows: [{ layout: { block } }],
+          }),
+        ]);
+        const session = { server: parent.server, sessionId: result.session_id };
+        const blockId = result.initial_windows?.[0]?.block_ids?.[0];
+        if (
+          !session.sessionId ||
+          session.sessionId === parent.sessionId ||
+          !blockId
+        )
+          throw new Error("Rex did not create a dedicated task session");
+        const pane = placed(await view(session), session).find(
+          (p: Pane) => p.blockId === blockId && p.label === label,
+        );
+        if (!pane) throw new Error("Rex task block not found");
+        return { ...pane, placement: "session" as const };
+      }
       const result = await run(parent.server, [
         "do",
         "-s",
@@ -196,9 +227,23 @@ export function createRex(
       parent: Parent,
       childId: string,
       label = `rex-agent-${childId}`,
+      sessionName?: string,
     ) {
       if (!label.endsWith(childId))
         throw new Error("Rex label does not identify this child");
+      if (sessionName) {
+        const matches: Pane[] = [];
+        for (const s of await sessions(parent.server)) {
+          if (s.label !== sessionName || s.session_id === parent.sessionId)
+            continue;
+          const session = { server: parent.server, sessionId: s.session_id };
+          for (const p of placed(await view(session), session)) {
+            if (p.label === label) matches.push({ ...p, placement: "session" });
+          }
+        }
+        if (matches.length > 1) throw new Error("Ambiguous Rex task session");
+        return matches[0];
+      }
       let snapshot;
       try {
         snapshot = await view(parent);
@@ -241,6 +286,29 @@ export function createRex(
     },
     async reveal(pane) {
       if (!(await owned(pane))) throw new Error("Rex pane is gone");
+      if (pane.placement === "session") {
+        const clients = await run(pane.server, [
+          "client",
+          "ls",
+          "-s",
+          env.REX_BLOCK!,
+          "--json",
+        ]);
+        const apps = clients.clients.filter((c: any) => c.info?.kind === "app");
+        const client =
+          env.REX_CLIENT || (apps.length === 1 && apps[0].client_id);
+        if (!client) throw new Error("Select the task session in Rex");
+        await api(pane, "session.focus_block", { block_id: pane.blockId });
+        await run(pane.server, [
+          "-C",
+          client,
+          "do",
+          "session.select",
+          "session_id=" + pane.sessionId,
+          "--json",
+        ]);
+        return;
+      }
       await api(pane, "session.set_layer_state", {
         layer_id: pane.layerId,
         state: "normal",
@@ -257,6 +325,12 @@ export function createRex(
           /* Preserve ownership uncertainty. */
         }
         throw error;
+      }
+      if (pane.placement === "session") {
+        await api(pane, "session.destroy");
+        if (!(await sessionAbsent(pane)))
+          throw new Error("Rex session closure was not confirmed");
+        return;
       }
       await api(pane, "block.close", { block_id: pane.blockId });
       if (await owned(pane))

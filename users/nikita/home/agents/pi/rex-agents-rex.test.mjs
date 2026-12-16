@@ -216,6 +216,47 @@ test("transport failure means unknown, not gone", async () => {
 });
 
 test(
+  "live dedicated Rex session owns its block across session renames",
+  { skip: process.env.PI_REX_LIVE_TEST !== "1" },
+  async () => {
+    const rex = createRex();
+    const parent = await rex.resolveParent();
+    const childId = randomUUID();
+    const sessionName = "dispatch · T1";
+    const task = await rex.launch({
+      parent,
+      childId,
+      sessionName,
+      command: ["/bin/sleep", "60"],
+      cwd: process.cwd(),
+    });
+    try {
+      assert.notEqual(task.sessionId, parent.sessionId);
+      assert.deepEqual(
+        await rex.reconcile(parent, childId, task.label, sessionName),
+        task,
+      );
+      execFileSync("rex", [
+        "--server",
+        parent.server,
+        "session",
+        "rename",
+        task.sessionId,
+        "dispatch · T1 · Ready",
+      ]);
+      assert.equal(await rex.inspect(task), "alive");
+      await assert.rejects(
+        rex.close({ ...task, label: "different" }),
+        /ownership/,
+      );
+    } finally {
+      await rex.close(task);
+    }
+    assert.equal(await rex.inspect(task), "gone");
+  },
+);
+
+test(
   "live Rex launch is minimized in the parent tab and preserves focus",
   { skip: process.env.PI_REX_LIVE_TEST !== "1" },
   async () => {

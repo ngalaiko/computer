@@ -344,6 +344,29 @@ test("saved-session failures retain results but disable resume until recovery su
   assert.equal(restored.error, undefined);
 });
 
+test("session placement and name survive stop and resume", async (t) => {
+  const h = setup(t);
+  nativeRecovery(h);
+  const launch = h.deps.rex.launch;
+  h.deps.rex.launch = async (input) => {
+    assert.equal(input.sessionName, "auth · T1");
+    return launch(input);
+  };
+  const c = h.make();
+  await c.start(h.ctx);
+  const child = await spawn(c, { name: "auth · T1", placement: "session" });
+  assert.equal(child.placement, "session");
+  assert.equal(child.rexBlockId, h.panes.get(child.id).blockId);
+  h.children.get(child.id).finish(child.turn.commandId, "Done");
+  await c.stop(child.id);
+  const resumed = await c.resume({ id: child.id, message: "Simplify" });
+  assert.equal(resumed.placement, "session");
+  assert.deepEqual(
+    h.launches.map((l) => l.bootstrap.placement),
+    ["session", "session"],
+  );
+});
+
 test("explicit resume reopens the same native session and submits only a new message", async (t) => {
   const h = setup(t);
   nativeRecovery(h);

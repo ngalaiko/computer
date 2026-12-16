@@ -12,7 +12,9 @@ export type Identity = {
   childSessionId: string;
   token: string;
 };
+export type Placement = "float" | "session";
 export type Bootstrap = Identity & {
+  placement?: Placement;
   name?: string;
   socketPath: string;
   systemPrompt: string;
@@ -67,6 +69,7 @@ export type Profile = {
 };
 export type Parent = { sessionId: string; blockId: string; server: string };
 export type Pane = {
+  placement?: Placement;
   sessionId: string;
   windowId: string;
   layerId: string;
@@ -80,6 +83,7 @@ export interface Rex {
     parent: Parent;
     childId: string;
     placementId?: string;
+    sessionName?: string;
     label?: string;
     command: string[];
     cwd: string;
@@ -88,6 +92,7 @@ export interface Rex {
     parent: Parent,
     childId: string,
     label?: string,
+    sessionName?: string,
   ): Promise<Pane | undefined>;
   inspect(pane: Pane): Promise<PaneState>;
   reveal(pane: Pane): Promise<void>;
@@ -100,6 +105,7 @@ export type RecordState = {
   socketPath: string;
   parent: Parent;
   origin: string | null;
+  placement?: Placement;
   name?: string;
   label?: string;
   profile: string;

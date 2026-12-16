@@ -23,7 +23,7 @@ Each [`subagents/*.md`](subagents) file defines one profile. The extension reads
 
 Pi exposes delegation only in a verified local Rex pane. It resolves the
 session from `REX_BLOCK` through `rex whoami`; `REX_SESSION` is not required.
-`agent_spawn` opens a fresh Pi in a minimized floating pane. Omit `profile` to copy the parent's model, thinking level, and active built-in tools. The child uses the user instructions and its own workspace context, without copying conversation history, extension tools, or MCP servers.
+`agent_spawn` opens a fresh Pi in a minimized floating pane by default. `placement: "session"` creates a dedicated Rex session named after the task. `agent_status` returns `rexSessionId` and `rexBlockId`. Omit `profile` to copy the parent's model, thinking level, and active built-in tools. The child uses the user instructions and its own workspace context, without copying conversation history, extension tools, or MCP servers.
 
 Use explorer, worker, small-worker, or reviewer to select a named role. Pass an absolute `cwd` for another workspace and specify `thinking` for workers. Named roles have the full local tool set.
 Explorers and reviewers are instructed to keep the workspace unchanged.
@@ -32,8 +32,7 @@ For parallel writes, give each writer a separate JJ workspace.
 Results arrive automatically. Use `/agents` to list children and
 `/agent-focus ID` to show one. Use `agent_status` to inspect results,
 `agent_send` to steer or queue follow-up work, `agent_stop` to close a child,
-and `agent_resume` to reopen a saved conversation. Idle panes close after ten
-minutes; history stays in Pi.
+and `agent_resume` to reopen a saved conversation. Idle floats close after ten minutes. Dedicated sessions stay open until stopped. `agent_stop` closes the entire dedicated session, including its splits. `agent_resume` retains placement and Pi history.
 
 Home Manager removes the managed Tintinweb package and role files on activation.
 Existing Tintinweb runs are not migrated. Restart Pi after activation.

@@ -190,7 +190,7 @@ test(
 );
 
 test(
-  "native Pi completes, reconnects, follows up, and closes its owned floating pane",
+  "native Pi completes, reconnects, follows up, and closes its Rex placement",
   {
     skip: process.env.PI_REX_LIVE_MODEL_TEST !== "1",
     timeout: 180000,
@@ -285,6 +285,7 @@ test(
       await coordinator.start(context);
       const first = completion();
       const child = await coordinator.spawn({
+        placement: process.env.PI_REX_TEST_PLACEMENT ?? "float",
         profile: "explorer",
         task: "Respond exactly REX_CORE_OK.",
       });

@@ -96,6 +96,7 @@ async function child(t, options = {}) {
   process.env.PI_REX_AGENT = Buffer.from(
     JSON.stringify({
       ...(options.flat ? h.id : { identity: h.id }),
+      placement: options.placement,
       socketPath,
       systemPrompt: "Only the delegated task.",
       tools: options.allowedTools ?? ["read"],
@@ -156,6 +157,19 @@ for (const status of ["completed", "failed", "cancelled"])
       status,
     );
   });
+
+test("dedicated sessions stay available after the float timeout", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
+  const h = await child(t, { placement: "session" });
+  const client = await h.connect();
+  t.after(() => client.close());
+  await client.command("prompt", "First", "first");
+  await h.emit("agent_start");
+  await finishTask(h);
+  t.mock.timers.tick(1200000);
+  assert.equal(h.shutdowns.length, 0);
+  assert.ok((await client.command("followUp", "Next", "next")).accepted);
+});
 
 test("new work cancels idle expiry and gets ten minutes after settling", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });

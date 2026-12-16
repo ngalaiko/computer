@@ -72,6 +72,7 @@ function bootstrap(): Bootstrap | undefined {
       throw new Error();
     const boot = {
       ...id,
+      placement: value.placement,
       socketPath: value.socketPath,
       systemPrompt: value.systemPrompt,
       tools: value.tools,
@@ -140,6 +141,7 @@ export function registerChild(
     const last = [...records.values()].findLast((record) => record.turn)?.turn;
     return (
       !stopped &&
+      boot.placement !== "session" &&
       !expiring &&
       !uncertain &&
       !task &&
