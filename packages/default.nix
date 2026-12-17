@@ -5,11 +5,7 @@ in
 {
   assistant-calendar = pkgs.callPackage ./assistant-calendar { };
   dash0-cli = pkgs.callPackage ./dash0-cli { };
-  encore = inputs.encore.packages.${system}.encore-nightly.overrideAttrs {
-    postInstall = ''
-      ln -s encore-nightly "$out/bin/encore"
-    '';
-  };
+  inherit (inputs.encore.packages.${system}) encore encore-nightly;
   leaf-reader = pkgs.callPackage ./leaf-reader { };
   neovim-bin = pkgs.callPackage ./neovim-bin { };
   obsidian-headless = pkgs.callPackage ./obsidian-headless { };
