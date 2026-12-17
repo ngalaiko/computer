@@ -6,6 +6,8 @@ Home Manager owns Pi's user settings. Configure settings, packages, and skills i
 Rex marks that tab as needing attention while Pi waits, without switching tabs.
 For macOS banners, enable Rex’s **Show System Notifications** and allow Rex notifications in macOS.
 
+`/fork-rex` opens and focuses a fork of the saved conversation in the Rex tab immediately to the right. Both tabs use the same working directory but have independent Pi histories.
+
 The footer shows quota pace for Pi's OpenAI Codex provider.
 For example, `5h+` means ahead of pace; `7d−` means behind.
 On-pace and unavailable windows are omitted. It refreshes every two minutes.

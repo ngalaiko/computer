@@ -77,6 +77,7 @@ in
     ".pi/agent/AGENTS.md".source = ./AGENTS.md;
     ".pi/agent/themes/zenwritten.json".source = ./pi/themes/zenwritten.json;
     ".pi/agent/extensions/ask-user.ts".source = ./pi/ask-user.ts;
+    ".pi/agent/extensions/fork-rex.ts".source = ./pi/fork-rex.ts;
     ".pi/agent/extensions/jj-footer.ts".source = ./pi/jj-footer.ts;
     ".pi/agent/extensions/quota.ts".source = import ./pi/quota { inherit pkgs; };
     ".pi/agent/mcp.json".text = builtins.toJSON { inherit (config.agents.pi) mcpServers; };
