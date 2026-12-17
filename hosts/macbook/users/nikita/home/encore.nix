@@ -4,12 +4,16 @@
   ...
 }:
 {
-  imports = [ inputs.encore.homeModules.default ];
+  xdg.configFile."encore/config".text = ''
+    [run]
+    browser = "never"
+  '';
 
   home.packages = with pkgs; [
     ansible
     awscli2
     cmake
+    encore
     protobuf
     pulumi
     pulumiPackages.pulumi-go
@@ -36,13 +40,6 @@
       linear.url = "https://mcp.linear.app/mcp";
       plain.url = "https://mcp.plain.com/mcp";
       paper.url = "http://127.0.0.1:29979/mcp";
-    };
-  };
-
-  programs.encore = {
-    enable = true;
-    settings = {
-      browser = "never";
     };
   };
 
