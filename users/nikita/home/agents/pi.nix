@@ -72,6 +72,12 @@ in
 
   config.home.packages = [ pkgs.leaf-reader ] ++ lib.optional (cfg.package != null) cfg.package;
 
+  config.xdg.configFile."leaf/config.toml".text = ''
+    [diff]
+    layout = "inline"
+    wrap = true
+  '';
+
   config.home.file = {
     ".pi/agent/settings.json".text = builtins.toJSON settings;
     ".pi/agent/AGENTS.md".source = ./AGENTS.md;
