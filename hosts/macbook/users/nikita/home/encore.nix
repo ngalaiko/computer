@@ -10,6 +10,8 @@
     ansible
     awscli2
     cmake
+    encore-alpha
+    encore-beta
     encore-nightly
     protobuf
     pulumi
