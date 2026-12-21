@@ -17,7 +17,10 @@
   nixpkgs.hostPlatform = "aarch64-darwin";
   nixpkgs.overlays = [ (import ../../overlay.nix { inherit inputs; }) ];
   # Only these unfree packages, here and in pkgs.unstable.
-  nixpkgs.config.allowUnfreePredicate = p: lib.getName p == "amp-cli";
+  nixpkgs.config.allowUnfreePredicate = p: builtins.elem (lib.getName p) [
+    "amp-cli"
+    "claude-code"
+  ];
   system.stateVersion = 6;
 
   environment.systemPackages = [

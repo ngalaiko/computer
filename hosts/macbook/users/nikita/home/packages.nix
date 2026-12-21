@@ -10,7 +10,8 @@
     # QMK CLI + full AVR/ARM firmware toolchain, all prebuilt in the binary
     # cache (Homebrew's qmk source-builds ancient gcc@8 from extra taps).
     qmk
-    # Amp releases often; use unstable.
+    # Both CLIs release often; use unstable.
     pkgs.unstable.amp-cli
+    pkgs.unstable.claude-code
   ];
 }
