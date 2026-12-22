@@ -24,6 +24,7 @@
 
 # Tools
 
+- When selecting Anthropic models in Pi, including for subagents, prefer the Claude Code plugin (`claude-code/<model>`) over the built-in provider (`anthropic/<model>`).
 - Use the Rex skill for long-running services. Keep them minimized.
 - Run tests and one-off commands directly.
 - Use the Leaf skill for human review of plans and changes.
