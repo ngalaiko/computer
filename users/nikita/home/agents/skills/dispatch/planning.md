@@ -1,12 +1,12 @@
 # Plan
 
-Use the installed Rex and Jujutsu skills. Resolve the coordinator with `rex whoami --json`. Keep the coordinator and all dispatched tasks in one Rex session, each in its own tab. Pick a short project key. Rename the coordinator `rex session rename "$session" "$key · Coordinator"`.
+Use the installed Rex and Jujutsu skills. Match the project to its Rex session with `rex whoami --json` and `rex ls --json`. Confirm with the operator if uncertain. Keep the coordinator and all dispatched tasks in one Rex session, each in its own tab. Pick a short project key. Rename the coordinator `rex session rename "$session" "$project-name"`.
 
 Keep one plan at `~/.pi/agent/dispatch/<key>/plan.md`. Record the repository, coordinator Rex session and block IDs, native Pi session file (`$PI_SESSION_FILE`), JJ base and integrated tip. Unless the operator specifies a base, pin `trunk()` once with `jj log -r 'trunk()' --no-graph -T commit_id`. Use that commit as the initial integrated tip. Leave the source working copy alone.
 
 Understand the code and tests. Use explorer floats for independent questions. For research, ask for evidence, tradeoffs and diagrams where useful. Research can end with a report instead of implementation.
 
-Break the work into numbered tasks that each deliver a reviewable improvement. Specify the outcome, dependencies and how to prove it. Keep overlapping changes serial. Avoid both mechanical fragments and mega-diffs.
+Plan a stack of incremental commits, one numbered task per commit. Each should ship a coherent improvement with its tests and pass checks on its own. Specify the outcome, dependencies and how to prove it. Keep overlapping changes serial. Avoid both mechanical fragments and mega-diffs.
 
 | ID  | Outcome                    | Needs | Evidence            | State          |
 | --- | -------------------------- | ----- | ------------------- | -------------- |
