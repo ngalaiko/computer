@@ -15,6 +15,24 @@ let
   };
   # unstable for a fresher build.
   amp = pkgs.unstable.amp-cli;
+  tangled =
+    let
+      version = "0.1.0";
+      system = pkgs.stdenv.hostPlatform.system;
+      src = pkgs.fetchurl {
+        url = "https://tangled.org/tangled.org/core/tags/cli-v${version}/download/tangled-v${version}-${system}.tar.gz";
+        hash =
+          {
+            x86_64-linux = "sha256-lEWQ8ib2BEf4kYb+scBih+sUYIQ9rOxXU+QVCBoO23M=";
+            aarch64-linux = "sha256-zEFhiSABnL8HAVoRDfVLQmrqyYG7fFgJ6gxw6NoV/9U=";
+          }
+          .${system};
+      };
+    in
+    pkgs.runCommand "tangled-${version}" { } ''
+      mkdir -p $out
+      tar xzf ${src} --strip-components=1 -C $out
+    '';
   runner = pkgs.writeShellScript "amp-runner" ''
     set -eu
     # Load user-owned configuration after dropping privileges.
@@ -53,6 +71,7 @@ in
       sops
       age
       gh
+      tangled
       curl
       jq
       ripgrep
