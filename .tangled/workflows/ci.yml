@@ -1,0 +1,20 @@
+when:
+  - event: [push, pull_request]
+    branch: master
+engine: microvm
+image: nixos
+dependencies: [git]
+steps:
+  - name: Flake checks and formatting
+    command: |
+      unset GITHUB_MIRROR_KEY_B64
+      set -eu
+      export NIX_CONFIG='extra-experimental-features = nix-command flakes'
+      # Separate evaluations keep cross-system derivations out of the same VM heap.
+      nix flake check --max-jobs 2 --cores 2
+      for system in aarch64-linux aarch64-darwin x86_64-darwin; do
+        nix eval --json --impure --expr "let
+          f = builtins.getFlake (toString ./.);
+          outputs = builtins.attrValues f.packages.$system ++ builtins.attrValues f.checks.$system;
+        in builtins.map (d: d.drvPath) (outputs ++ [ f.devShells.$system.default f.formatter.$system ])" >/dev/null
+      done
