@@ -81,8 +81,7 @@
     extraSpecialArgs = { inherit inputs; };
   };
 
-  # One tailnet node, `exedev`: ssh + the public ingress funnel on its own
-  # name. Node state lives in /var/lib/tailscale and is not backed up, so a
+  # Node state lives in /var/lib/tailscale and is not backed up, so a
   # fresh disk registers a new node; the ephemeral key retires the old one.
   services.tailscale = {
     enable = true;
@@ -111,27 +110,6 @@
     "/var/lib/tailscale/authkey"
     "/etc/nix/rex.netrc"
   ];
-
-  # Public path-routed ingress via node Funnel:
-  # https://exedev.<tailnet>.ts.net/<tenant>/. World-reachable with NO auth,
-  # unlike the exe.dev-shared 8080, which exe.dev gates. Node-named, so the URL
-  # can churn when the machine is recreated; exe.dev's share stays the stable
-  # public path. Reconstructed on every boot: `serve reset` makes this list
-  # authoritative.
-  systemd.services.tailscale-serve = {
-    wantedBy = [ "multi-user.target" ];
-    requires = [ "tailscaled-autoconnect.service" ];
-    after = [ "tailscaled-autoconnect.service" ];
-    path = [ pkgs.tailscale ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    script = ''
-      tailscale serve reset
-      tailscale funnel --bg --https=443 localhost:8080
-    '';
-  };
 
   # tenants registered per-user in hosts/exedev/users/*.nix.
   services.ingress.enable = true;
