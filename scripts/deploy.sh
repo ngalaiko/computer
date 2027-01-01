@@ -44,7 +44,7 @@ check() {
 	remote "$* && echo computer-ok" | grep -qx computer-ok
 }
 wait_for() {
-	for i in {1..45}; do
+	for _ in {1..45}; do
 		if check "$@" 2>/dev/null; then return; fi
 		sleep 2
 	done
@@ -54,6 +54,9 @@ wait_for() {
 unit() {
 	local name=$1 command=$2 state
 	state=$(remote "systemctl show -p ActiveState --value $name.service")
+	if [[ $state == failed ]]; then
+		check "systemctl reset-failed $name.service"
+	fi
 	if [[ $state != activating && $state != active ]]; then
 		check "systemd-run --unit=$name --working-directory=$src --property=Type=oneshot --remain-after-exit --property=TimeoutStartSec=90min $command"
 	fi
@@ -103,8 +106,8 @@ if ! check 'test -e /etc/NIXOS'; then
 	exe restart "$vm"
 	wait_for 'test -f /etc/NIXOS && test -f /etc/exedev-bootstrap'
 fi
-if check 'test -f /etc/exedev-bootstrap'; then
-	check 'install -Dm600 /dev/stdin /run/exedev/environment' <"$tmp/environment"
+if check 'test -f /etc/exedev-bootstrap && test ! -f /var/lib/backup-restore/done'; then
+	check 'install -Dm600 /dev/stdin /run/exedev/environment && test -s /run/exedev/environment' <"$tmp/environment"
 fi
 
 echo "Deploying $sha to $vm"

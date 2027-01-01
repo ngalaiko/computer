@@ -19,7 +19,7 @@ if [[ -f /etc/exedev-bootstrap ]]; then
 	fi
 fi
 echo "Activating $host"
-nixos-rebuild switch --max-jobs 2 --cores 2 --flake "path:$PWD?dir=hosts/exedev#$host"
+GC_FREE_SPACE_DIVISOR=10 nixos-rebuild switch --max-jobs 2 --cores 2 --flake "path:$PWD?dir=hosts/exedev#$host"
 test -s /etc/nix/rex.netrc
 systemctl is-active --quiet caddy
 systemctl is-active --quiet rudolfs

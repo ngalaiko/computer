@@ -1,6 +1,9 @@
-{ lib, ... }:
+{ lib, pkgs, ... }:
 {
   boot.isContainer = true;
+
+  # Nix fetches git+https flake inputs before user profiles exist.
+  environment.systemPackages = [ pkgs.gitMinimal ];
 
   # exe.dev's init owns DNS, /etc/hosts, /etc/hostname and the network.
   networking = {
