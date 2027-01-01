@@ -36,12 +36,11 @@ let
 in
 {
   options.services.ingress = {
-    enable = lib.mkEnableOption "the public path-routed ingress (root caddy + per-user self-serve tenant caddies)";
+    enable = lib.mkEnableOption "the public host-routed ingress (root caddy + per-user self-serve tenant caddies)";
 
-    routes = mkOption {
-      type = types.lines;
-      default = "";
-      description = "Declarative routes in the public site, alongside tenant routes.";
+    domain = mkOption {
+      type = types.str;
+      description = "Parent domain for public tenant sites.";
     };
 
     publicPort = mkOption {
@@ -57,7 +56,7 @@ in
     tenants = mkOption {
       default = { };
       description = ''
-        Per-user subtrees under /<name>/* on the public port. Each runs a caddy
+        Per-user subdomains on the public port. Each runs a caddy
         as its user, reading a Caddyfile the user owns and can reload, so a user
         can expose new services at runtime without a rebuild or root.
       '';
@@ -71,9 +70,19 @@ in
                 default = name;
                 description = "User the tenant caddy runs as (must be a declared user).";
               };
+              subdomain = mkOption {
+                type = types.str;
+                default = name;
+                description = "Public DNS label for this tenant.";
+              };
+              publicRoutes = mkOption {
+                type = types.lines;
+                default = "";
+                description = "Routes handled by the root Caddy before forwarding to the tenant.";
+              };
               upstreamPort = mkOption {
                 type = types.port;
-                description = "Loopback port the tenant caddy binds; root forwards /<name>/* here (prefix stripped).";
+                description = "Loopback port the tenant caddy binds; root forwards the tenant host here.";
               };
               routes = mkOption {
                 type = types.lines;
@@ -90,8 +99,7 @@ in
   config = lib.mkIf cfg.enable {
     exedev.image.exposedPorts.tcp = [ cfg.publicPort ];
 
-    # binds the public port; routes each /<name>/* to a tenant's loopback caddy
-    # with the prefix stripped.
+    # exe.dev terminates TLS and preserves the request host.
     services.caddy = {
       enable = true;
       enableReload = false;
@@ -100,16 +108,16 @@ in
         auto_https off
       '';
       extraConfig = ''
-        :${toString cfg.publicPort} {
-          ${cfg.routes}
-          ${lib.concatMapStrings (t: ''
-            handle_path /${t.name}/* {
+        ${lib.concatMapStrings (t: ''
+          http://${t.subdomain}.${cfg.domain}:${toString cfg.publicPort} {
+            ${t.publicRoutes}
+            handle {
               reverse_proxy 127.0.0.1:${toString t.upstreamPort}
             }
-          '') tenants}
-          handle {
-            respond "not found" 404
           }
+        '') tenants}
+        :${toString cfg.publicPort} {
+          respond "not found" 404
         }
       '';
     };

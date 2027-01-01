@@ -76,6 +76,7 @@ in
 
   # User-owned ingress configuration remains reloadable without root.
   services.ingress.tenants.amp = {
+    subdomain = "robot";
     upstreamPort = 8084;
   };
 

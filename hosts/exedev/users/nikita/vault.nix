@@ -102,10 +102,9 @@ in
     '';
   };
 
-  # The public path predates the move to nikita; the iOS app is configured
-  # with it.
-  services.ingress.routes = ''
-    handle_path /assistant/wherenow/* {
+  # Where Now runs as Nikita but shares Robot's public hostname.
+  services.ingress.tenants.amp.publicRoutes = ''
+    handle_path /wherenow/* {
       reverse_proxy 127.0.0.1:8085
     }
   '';

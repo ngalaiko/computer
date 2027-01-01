@@ -39,9 +39,11 @@ Restore errors leave the disk unmarked and backups disabled. Initialize a new
 Restic repository explicitly before first boot; an initialized empty repository
 is accepted.
 
-Each account manages its own Caddy routes without root access at
-`https://computer.galaiko.rocks/<account>/`. The DNS-only CNAME points to
-`galaiko.exe.xyz`. exe.dev terminates TLS and forwards public requests to
+Each account manages its own Caddy routes without root access under
+`computer.galaiko.rocks`: `nikita`, `dasha` and `robot` (Amp). Where Now uses
+`https://robot.computer.galaiko.rocks/wherenow/`. The base and wildcard DNS-only
+CNAMEs point to `galaiko.exe.xyz`; `_acme-challenge.computer` delegates
+certificate validation to exe.dev. It terminates TLS and forwards requests to
 Caddy on port 8080. Applications handle authentication. The Tailscale node
 remains `exedev` for SSH and Rex.
 

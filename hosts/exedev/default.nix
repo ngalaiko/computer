@@ -112,5 +112,8 @@
   ];
 
   # tenants registered per-user in hosts/exedev/users/*.nix.
-  services.ingress.enable = true;
+  services.ingress = {
+    enable = true;
+    domain = "computer.galaiko.rocks";
+  };
 }
