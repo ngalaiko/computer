@@ -1,23 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-case ${TANGLED_INPUT_TARGET:-} in
-	production)
-		vm=galaiko
-		tag=exedev
-		host=exedev
-		trial=false
-		;;
-	trial | cleanup-trial)
-		vm=galaiko-test
-		tag=computer-trial
-		host=trial
-		trial=true
-		;;
-	*)
-		echo 'Specify TARGET=production, trial or cleanup-trial' >&2
-		exit 1
-		;;
-esac
+[[ ${TANGLED_INPUT_TARGET:-} == production ]] || {
+	echo 'Specify TARGET=production' >&2
+	exit 1
+}
+vm=galaiko
+tag=exedev
 sha=${TANGLED_SHA:?}
 [[ $sha =~ ^[0-9a-f]{40}$ && $(git rev-parse HEAD) == "$sha" ]]
 [[ $(git ls-remote "$TANGLED_REPO_URL" refs/heads/master | cut -f1) == "$sha" ]] || {
@@ -76,12 +64,7 @@ unit() {
 info=$(exe ls --l --json | jq -ce --arg vm "$vm" '.vms | map(select(.vm_name == $vm))')
 if [[ $info != '[]' ]]; then
 	jq -e --arg tag "$tag" '.[0].tags | index($tag) != null' <<<"$info" >/dev/null
-fi
-if [[ $TANGLED_INPUT_TARGET == cleanup-trial ]]; then
-	if [[ $info != '[]' ]]; then exe rm galaiko-test; fi
-	exit 0
-fi
-if [[ $info == '[]' ]]; then
+else
 	echo "Creating private $vm from exeuntu"
 	exe new --name "$vm" --tag "$tag" --disk 100 --no-email --setup-script /dev/stdin <<'SETUP'
 #!/bin/bash
@@ -98,7 +81,7 @@ fi
 if ! check 'test -e /etc/NIXOS'; then
 	check 'test -f /root/computer-new-vm'
 	echo 'Building the first NixOS generation'
-	unit computer-bootstrap "bash scripts/bootstrap.sh $trial"
+	unit computer-bootstrap "bash scripts/bootstrap.sh"
 	# The first restart hands PID 1 to NixOS. The second refreshes exe.dev's
 	# injected SSH service against the new filesystem and login accounts.
 	exe restart "$vm"
@@ -111,20 +94,13 @@ if check 'test -f /etc/exedev-bootstrap && test ! -f /var/lib/backup-restore/don
 fi
 
 echo "Deploying $sha to $vm"
-unit "computer-deploy-$sha" "bash scripts/activate.sh $host"
-if $trial; then
-	exe restart "$vm"
-	wait_for 'test -e /etc/exedev-trial && systemctl is-active --quiet caddy && systemctl is-active --quiet rudolfs'
-	check 'test ! -e /run/exedev/environment && test ! -e /var/lib/tailscale/authkey && test -s /etc/rudolfs/nikita.users && test -s /etc/nix/rex.netrc'
-	check 'curl -sS -H Host:lfs.computer.galaiko.rocks -o /dev/null -w %{http_code} http://127.0.0.1:8080/ | grep -q 401'
-	echo 'Private NixOS trial passed after reboot'
-else
-	exe share port "$vm" 8080
-	exe share set-public "$vm"
-	domains=$(exe domain ls --json "$vm")
-	for domain in computer.galaiko.rocks '*.computer.galaiko.rocks'; do
-		if ! jq -e --arg domain "$domain" 'any(.domains[]?; .domain == $domain)' <<<"$domains" >/dev/null; then
-			exe domain add "$vm" "$domain"
-		fi
-	done
-fi
+unit "computer-deploy-$sha" "bash scripts/activate.sh"
+
+exe share port "$vm" 8080
+exe share set-public "$vm"
+domains=$(exe domain ls --json "$vm")
+for domain in computer.galaiko.rocks '*.computer.galaiko.rocks'; do
+	if ! jq -e --arg domain "$domain" 'any(.domains[]?; .domain == $domain)' <<<"$domains" >/dev/null; then
+		exe domain add "$vm" "$domain"
+	fi
+done

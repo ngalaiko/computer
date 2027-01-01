@@ -21,8 +21,8 @@ max-jobs = 1
 cores = 1'
 nix-store --load-db <.reginfo
 cd "$src"
-nix-build scripts/bootstrap.nix --arg trial "$1" -A init -o /root/exe-init
-nix-build scripts/bootstrap.nix --arg trial "$1" -A system -o /root/bootstrap-system
+nix-build scripts/bootstrap.nix -A init -o /root/exe-init
+nix-build scripts/bootstrap.nix -A system -o /root/bootstrap-system
 nix-env -p /nix/var/nix/profiles/system --set "$(readlink -f /root/bootstrap-system)"
 test -x /nix/var/nix/profiles/system/init
 install -m 755 /root/exe-init /usr/local/bin/init.nixos

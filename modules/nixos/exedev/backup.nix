@@ -26,8 +26,7 @@ let
     initialize = true;
   };
 
-  restic = "${pkgs.restic}/bin/restic" + lib.optionalString cfg.trial " --no-lock";
-  includes = lib.optionalString cfg.trial " --include /etc/nix/rex.netrc --include /etc/rudolfs";
+  restic = "${pkgs.restic}/bin/restic";
   restored = "/var/lib/backup-restore/done";
 in
 {
@@ -42,7 +41,6 @@ in
         hostnames.
       '';
     };
-    trial = lib.mkEnableOption "a read-only bootstrap test with no user data or backup timers";
     paths = mkOption {
       type = types.listOf types.str;
       default = [ ];
@@ -122,7 +120,7 @@ in
             touch ${restored}
             exit 0
           fi
-          ${restic} restore latest ${lib.escapeShellArgs scope}${includes} --target /
+          ${restic} restore latest ${lib.escapeShellArgs scope} --target /
           touch ${restored}
         '';
       };

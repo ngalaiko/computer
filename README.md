@@ -41,11 +41,6 @@ after activation. Long builds run under systemd; repeat the same trigger to
 reconnect after a CI timeout. For local updates only, `nix run .#deploy` uses
 Tailscale SSH.
 
-To rehearse without touching `galaiko`, use `TARGET=trial` instead. This creates
-private `galaiko-test`, restores only Rex and LFS configuration without locking
-the repository, activates the host with agents, backups and Tailscale disabled,
-and checks it after reboot. Use `TARGET=cleanup-trial` to remove it.
-
 ### Spindle secrets
 
 - `EXE_SSH_KEY_B64`: base64 of the dedicated exe.dev account SSH private key.

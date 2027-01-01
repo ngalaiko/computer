@@ -1,8 +1,5 @@
 # Minimal first generation: bring up SSH and restore credentials before
 # evaluating the private host flake. Use the same nixpkgs as the host.
-{
-  trial ? false,
-}:
 let
   pin = (builtins.fromJSON (builtins.readFile ../flake.lock)).nodes.nixpkgs.locked;
   nixpkgs = builtins.fetchTarball {
@@ -34,8 +31,7 @@ let
       # CI explicitly starts restore after the transition and before switch.
       systemd.timers.restic-backups-b2.enable = false;
       systemd.timers.restic-backups-b2-prune.enable = false;
-      exedev.backup.trial = trial;
-      environment.etc."exedev-bootstrap".text = if trial then "trial" else "production";
+      environment.etc."exedev-bootstrap".text = "production";
     };
   };
   inherit (machine) pkgs;
