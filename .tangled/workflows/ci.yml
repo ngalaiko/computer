@@ -7,7 +7,7 @@ dependencies: [git]
 steps:
   - name: Flake checks and formatting
     command: |
-      unset GITHUB_MIRROR_KEY_B64
+      unset GITHUB_MIRROR_KEY_B64 EXE_SSH_KEY_B64 RESTIC_ENV_B64
       set -eu
       export NIX_CONFIG='extra-experimental-features = nix-command flakes'
       # Separate evaluations keep cross-system derivations out of the same VM heap.

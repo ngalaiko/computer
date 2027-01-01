@@ -9,13 +9,10 @@ in
     ./finance.nix
   ];
 
-  exedev.image.workingDir = home;
-
   # the whole home, so nothing hand-made is lost on recreation; home-manager
   # re-links the dotfiles over the restored copies.
   exedev.backup.paths = [ home ];
 
-  # /nikita/* on the public port.
   services.ingress.tenants.nikita = {
     upstreamPort = 8082;
   };

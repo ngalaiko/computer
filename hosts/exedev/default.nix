@@ -18,15 +18,6 @@
   # Only these unfree packages, here and in pkgs.unstable.
   nixpkgs.config.allowUnfreePredicate = p: builtins.elem (lib.getName p) [ "amp-cli" ];
 
-  exedev.image = {
-    name = "computer.exe";
-    labels = {
-      "org.opencontainers.image.title" = "computer.exe";
-      "org.opencontainers.image.description" = "exe.dev image: NixOS and Tailscale SSH";
-      "exe.dev/login-user" = "nikita";
-    };
-  };
-
   environment.systemPackages = with pkgs; [
     curl
     iproute2
@@ -38,8 +29,7 @@
   users.allowNoPasswordLogin = true;
   security.sudo.wheelNeedsPassword = false;
 
-  # The bootstrap image needs authentication before evaluating the Rex flake.
-  # Provision the root-readable file outside Nix; restore it with the homes.
+  # Bootstrap restores this root-only file before evaluating the Rex flake.
   nix.settings = {
     netrc-file = "/etc/nix/rex.netrc";
     auto-optimise-store = true;

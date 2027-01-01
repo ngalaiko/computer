@@ -9,7 +9,7 @@
     statix.enable = true; # nix anti-patterns
     ruff-format.enable = true; # python (packages/vault-sync)
     shfmt.enable = true;
-    prettier.enable = true; # yaml (.github/workflows), markdown, json
+    prettier.enable = true; # yaml (.tangled/workflows), markdown, json
   };
 
   # Linters rewrite code; nixfmt runs last so their output is formatted.

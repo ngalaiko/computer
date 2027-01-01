@@ -3,7 +3,7 @@
 {
   imports = [
     ./backup.nix
-    ./image.nix
+    ./platform.nix
     ./ingress.nix
   ];
 }

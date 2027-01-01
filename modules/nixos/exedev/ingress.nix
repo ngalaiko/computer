@@ -47,7 +47,7 @@ in
       type = types.port;
       default = 8080;
       description = ''
-        Port the root caddy binds and the image exposes. Meant to be exe.dev's
+        Port the root caddy binds. Meant to be exe.dev's
         primary (root-URL) port; the deploy pins it with `share port` and
         publishes it with `share set-public`.
       '';
@@ -92,8 +92,6 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    exedev.image.exposedPorts.tcp = [ cfg.publicPort ];
-
     # exe.dev terminates TLS and preserves the request host.
     services.caddy = {
       enable = true;

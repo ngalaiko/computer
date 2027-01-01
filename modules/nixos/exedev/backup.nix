@@ -1,4 +1,4 @@
-# restic -> B2, credentials from the exe.dev VM environment. Backups and
+# Restic reads B2 credentials from a root-only file under /run. Backups and
 # retention run on separate timers; a fresh disk is restored on first boot.
 {
   pkgs,
@@ -9,7 +9,7 @@
 let
   inherit (lib) mkOption types;
   cfg = config.exedev.backup;
-  envFile = config.exedev.image.environmentFile;
+  envFile = "/run/exedev/environment";
 
   # Every restic op is scoped to this host. Without it, a repo shared with
   # another machine restores whichever box wrote the newest snapshot, and
@@ -26,7 +26,8 @@ let
     initialize = true;
   };
 
-  restic = "${pkgs.restic}/bin/restic";
+  restic = "${pkgs.restic}/bin/restic" + lib.optionalString cfg.trial " --no-lock";
+  includes = lib.optionalString cfg.trial " --include /etc/nix/rex.netrc --include /etc/rudolfs";
   restored = "/var/lib/backup-restore/done";
 in
 {
@@ -41,6 +42,7 @@ in
         hostnames.
       '';
     };
+    trial = lib.mkEnableOption "a read-only bootstrap test with no user data or backup timers";
     paths = mkOption {
       type = types.listOf types.str;
       default = [ ];
@@ -49,13 +51,6 @@ in
   };
 
   config = {
-    exedev.image.passEnvironment = [
-      "RESTIC_REPOSITORY"
-      "RESTIC_PASSWORD"
-      "B2_ACCOUNT_ID"
-      "B2_ACCOUNT_KEY"
-    ];
-
     services.restic.backups = {
       b2 = common // {
         inherit (cfg) paths;
@@ -127,7 +122,7 @@ in
             touch ${restored}
             exit 0
           fi
-          ${restic} restore latest ${lib.escapeShellArgs scope} --target /
+          ${restic} restore latest ${lib.escapeShellArgs scope}${includes} --target /
           touch ${restored}
         '';
       };

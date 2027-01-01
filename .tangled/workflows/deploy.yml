@@ -1,0 +1,10 @@
+when:
+  - event: manual
+engine: microvm
+image: nixos
+dependencies: [git, openssh, coreutils, jq]
+steps:
+  - name: Deploy exact revision via exe.dev
+    command: |
+      unset GITHUB_MIRROR_KEY_B64
+      bash scripts/deploy.sh

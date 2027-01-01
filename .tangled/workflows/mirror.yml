@@ -14,6 +14,7 @@ steps:
   - name: Mirror branches and tags to GitHub
     command: |
       set -euo pipefail
+      unset EXE_SSH_KEY_B64 RESTIC_ENV_B64
       umask 077
       dir=$(mktemp -d)
       trap 'rm -rf "$dir"' EXIT

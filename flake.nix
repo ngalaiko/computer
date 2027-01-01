@@ -61,7 +61,7 @@
         "x86_64-linux"
         "aarch64-linux"
       ];
-      # darwin builds the matching-arch Linux image via the linux-builder VM.
+      # Evaluate Linux service tests for the matching architecture.
       darwinToLinux = {
         "aarch64-darwin" = "aarch64-linux";
         "x86_64-darwin" = "x86_64-linux";
@@ -75,7 +75,7 @@
           system = linuxSystem;
         };
 
-      releaseFor = system: import ./scripts { pkgs = nixpkgs.legacyPackages.${system}; };
+      deployFor = system: import ./scripts { pkgs = nixpkgs.legacyPackages.${system}; };
 
       # Repo packages available on `system`.
       repoPackagesFor =
@@ -122,20 +122,7 @@
       # The MacBook builds only from hosts/macbook.
       nixosConfigurations.exedev = exedevFor "x86_64-linux";
 
-      # `nix build .#exedev` (base image); `.#packages.<sys>.exedev` for a
-      # specific arch.
-      packages = lib.genAttrs allSystems (
-        system:
-        let
-          cfg = (exedevFor (linuxOf system)).config;
-        in
-        {
-          exedev = cfg.system.build.ociImage;
-          default = cfg.system.build.ociImage;
-        }
-        // releaseFor system
-        // repoPackagesFor system
-      );
+      packages = lib.genAttrs allSystems (system: (deployFor system) // repoPackagesFor system);
 
       devShells = lib.genAttrs allSystems (system: {
         default =
@@ -146,11 +133,9 @@
             packages = [
               pkgs.gh
               pkgs.gitMinimal
-              pkgs.regctl
               pkgs.jujutsu
-              pkgs.skopeo
             ]
-            ++ lib.attrValues (releaseFor system);
+            ++ lib.attrValues (deployFor system);
           };
       });
 
