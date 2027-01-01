@@ -78,7 +78,7 @@ in
   systemd.mounts = [
     {
       what = vault;
-      where = "/var/lib/amp/Vault";
+      where = "/var/lib/robot/Vault";
       type = "none";
       # Restore runs after early boot; the mount must not block local-fs.target.
       options = "bind,rw,nofail";
@@ -89,12 +89,12 @@ in
   ];
 
   systemd.services.amp-runner = {
-    requires = [ "var-lib-amp-Vault.mount" ];
-    after = [ "var-lib-amp-Vault.mount" ];
+    requires = [ "var-lib-robot-Vault.mount" ];
+    after = [ "var-lib-robot-Vault.mount" ];
   };
 
   # The original Vault is already backed up under nikita's home.
-  services.restic.backups.b2.exclude = [ "/var/lib/amp/Vault" ];
+  services.restic.backups.b2.exclude = [ "/var/lib/robot/Vault" ];
 
   systemd.services.obsidian-sync = asNikita {
     script = requireVault + ''
@@ -103,7 +103,7 @@ in
   };
 
   # Where Now runs as Nikita but shares Robot's public hostname.
-  services.ingress.tenants.amp.publicRoutes = ''
+  services.ingress.tenants.robot.publicRoutes = ''
     handle_path /wherenow/* {
       reverse_proxy 127.0.0.1:8085
     }

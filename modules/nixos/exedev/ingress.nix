@@ -70,11 +70,6 @@ in
                 default = name;
                 description = "User the tenant caddy runs as (must be a declared user).";
               };
-              subdomain = mkOption {
-                type = types.str;
-                default = name;
-                description = "Public DNS label for this tenant.";
-              };
               publicRoutes = mkOption {
                 type = types.lines;
                 default = "";
@@ -109,7 +104,7 @@ in
       '';
       extraConfig = ''
         ${lib.concatMapStrings (t: ''
-          http://${t.subdomain}.${cfg.domain}:${toString cfg.publicPort} {
+          http://${t.name}.${cfg.domain}:${toString cfg.publicPort} {
             ${t.publicRoutes}
             handle {
               reverse_proxy 127.0.0.1:${toString t.upstreamPort}

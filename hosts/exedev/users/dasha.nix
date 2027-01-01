@@ -13,8 +13,8 @@ in
     homeMode = "0700";
     shell = pkgs.bashInteractive;
     description = "Dasha";
-    # Same Ledger, browser, Git, Python, Node, and agent tools as the amp user.
-    packages = config.users.users.amp.packages ++ [ pkgs.obsidian-headless ];
+    # Same Ledger, browser, Git, Python, Node, and agent tools as robot.
+    packages = config.users.users.robot.packages ++ [ pkgs.obsidian-headless ];
   };
   users.groups.dasha.gid = 2003;
 
@@ -52,10 +52,10 @@ in
     startLimitIntervalSec = 0;
   };
 
-  # nikita already has full wheel sudo. amp may manage Dasha, not root.
+  # nikita already has full wheel sudo. robot may manage Dasha, not root.
   security.sudo.extraRules = [
     {
-      users = [ "amp" ];
+      users = [ "robot" ];
       runAs = "dasha";
       commands = [
         {
@@ -65,7 +65,7 @@ in
       ];
     }
     {
-      users = [ "amp" ];
+      users = [ "robot" ];
       runAs = "root";
       commands =
         map

@@ -8,10 +8,10 @@ let
     "home-manager-nikita.service" = restore;
     "amp-runner.service" = [
       restore
-      "var-lib-amp-src-finance.mount"
+      "var-lib-robot-src-finance.mount"
     ];
     "finance-permissions.service" = restore;
-    "var-lib-amp-src-finance.mount" = "finance-permissions.service";
+    "var-lib-robot-src-finance.mount" = "finance-permissions.service";
     "home-dasha-finance.mount" = "finance-permissions.service";
     "dasha-amp-runner.service" = [
       restore

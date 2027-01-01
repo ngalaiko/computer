@@ -31,7 +31,7 @@ in
   systemd.mounts = [
     {
       what = finance;
-      where = "/var/lib/amp/src/finance";
+      where = "/var/lib/robot/src/finance";
       type = "none";
       options = "bind,rw,nofail";
       requires = [ "finance-permissions.service" ];
@@ -50,9 +50,9 @@ in
   ];
 
   systemd.services.amp-runner = {
-    requires = [ "var-lib-amp-src-finance.mount" ];
-    after = [ "var-lib-amp-src-finance.mount" ];
-    environment.LEDGER_FILE = "/var/lib/amp/src/finance/main.ledger";
+    requires = [ "var-lib-robot-src-finance.mount" ];
+    after = [ "var-lib-robot-src-finance.mount" ];
+    environment.LEDGER_FILE = "/var/lib/robot/src/finance/main.ledger";
   };
 
   systemd.services.dasha-amp-runner = {
@@ -62,7 +62,7 @@ in
   };
 
   services.restic.backups.b2.exclude = [
-    "/var/lib/amp/src/finance"
+    "/var/lib/robot/src/finance"
     "/home/dasha/finance"
   ];
 }

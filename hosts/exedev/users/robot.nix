@@ -4,7 +4,7 @@
   ...
 }:
 let
-  home = "/var/lib/amp";
+  home = "/var/lib/robot";
   # These are tool requirements, not private account or data-path configuration.
   toolEnvironment = {
     AGENT_BROWSER_EXECUTABLE_PATH = pkgs.lib.getExe pkgs.chromium;
@@ -37,9 +37,9 @@ let
 in
 {
   # Supply the account and tools; the agent owns its backed-up home contents.
-  users.users.amp = {
+  users.users.robot = {
     uid = 2002;
-    group = "amp";
+    group = "robot";
     inherit home;
     createHome = true;
     isSystemUser = true;
@@ -72,13 +72,10 @@ in
       qrencode
     ];
   };
-  users.groups.amp.gid = 2002;
+  users.groups.robot.gid = 2002;
 
   # User-owned ingress configuration remains reloadable without root.
-  services.ingress.tenants.amp = {
-    subdomain = "robot";
-    upstreamPort = 8084;
-  };
+  services.ingress.tenants.robot.upstreamPort = 8084;
 
   exedev.backup.paths = [ home ];
 
@@ -90,7 +87,7 @@ in
     # Account tools plus the system shell, Nix, SSH, and privileged wrappers.
     path = [
       "/run/wrappers"
-      "/etc/profiles/per-user/amp"
+      "/etc/profiles/per-user/robot"
       "/run/current-system/sw"
     ];
     environment = toolEnvironment // {
@@ -100,7 +97,7 @@ in
       NODE_EXTRA_CA_CERTS = "/etc/ssl/certs/ca-certificates.crt";
     };
     serviceConfig = {
-      User = "amp";
+      User = "robot";
       WorkingDirectory = home;
       ExecStart = runner;
       Restart = "always";
