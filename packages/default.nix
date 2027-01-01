@@ -3,7 +3,7 @@ let
   inherit (pkgs.stdenv.hostPlatform) system;
 in
 {
-  assistant-calendar = pkgs.callPackage ./assistant-calendar { };
+  calendula = pkgs.callPackage ./calendula { };
   dash0-cli = pkgs.callPackage ./dash0-cli { };
   inherit (inputs.encore.packages.${system})
     encore

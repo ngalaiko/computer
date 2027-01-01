@@ -149,7 +149,7 @@
           pkgs = nixpkgs.legacyPackages.${system};
         in
         {
-          inherit (repoPackagesFor system) assistant-calendar vault-sync wherenow;
+          inherit (repoPackagesFor system) calendula vault-sync wherenow;
           backup-dependencies = import ./modules/nixos/exedev/backup-dependencies-test.nix {
             inherit pkgs;
             inherit ((exedevFor (linuxOf system))) config;

@@ -46,7 +46,7 @@ in
       chromium
       agent-browser
       himalaya
-      assistant-calendar
+      calendula
       sops
       age
       gh
