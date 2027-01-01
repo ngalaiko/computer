@@ -25,7 +25,9 @@ The MacBook flake adds Encore's private agent skills over SSH.
 
 Tangled is the source of truth. [Spindle](.tangled/workflows) checks `master`
 and pull requests, and mirrors branches and tags to GitHub. GitHub Actions and
-an image registry are not required. Deploy the checked `master` revision:
+an image registry are not required. Pushes to `master` deploy to production
+after the flake checks pass. Pull requests never deploy. To redeploy the
+current `master` manually:
 
 ```sh
 tangled pipeline trigger -r master --ref refs/heads/master -w deploy.yml -i TARGET=production

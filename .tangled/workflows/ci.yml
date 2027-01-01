@@ -3,7 +3,7 @@ when:
     branch: master
 engine: microvm
 image: nixos
-dependencies: [git]
+dependencies: [git, openssh, coreutils, jq]
 steps:
   - name: Flake checks and formatting
     command: |
@@ -18,3 +18,9 @@ steps:
           outputs = builtins.attrValues f.packages.$system ++ builtins.attrValues f.checks.$system;
         in builtins.map (d: d.drvPath) (outputs ++ [ f.devShells.$system.default f.formatter.$system ])" >/dev/null
       done
+  - name: Deploy checked master via exe.dev
+    command: |
+      if [ "$TANGLED_PIPELINE_KIND" = push ] && [ "$TANGLED_REF" = refs/heads/master ]; then
+        unset GITHUB_MIRROR_KEY_B64
+        TANGLED_INPUT_TARGET=production bash scripts/deploy.sh
+      fi
