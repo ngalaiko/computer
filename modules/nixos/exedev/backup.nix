@@ -87,10 +87,14 @@ in
     };
 
     systemd.services = {
-      # an unrestored disk is never snapshotted.
-      restic-backups-b2.unitConfig = {
-        ConditionFileNotEmpty = envFile;
-        ConditionPathExists = restored;
+      restic-backups-b2 = {
+        # Never snapshot an unrestored disk.
+        unitConfig = {
+          ConditionFileNotEmpty = envFile;
+          ConditionPathExists = restored;
+        };
+        # A stuck preflight or backup must not block future timer runs.
+        serviceConfig.TimeoutStartSec = "1h";
       };
       restic-backups-b2-prune.unitConfig.ConditionFileNotEmpty = envFile;
 
