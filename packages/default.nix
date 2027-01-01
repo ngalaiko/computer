@@ -16,6 +16,7 @@ in
   obsidian-headless = pkgs.callPackage ./obsidian-headless { };
   pi-coding-agent = pkgs.callPackage ./pi-coding-agent { };
   piquota = pkgs.callPackage ./piquota { };
+  rudolfs = pkgs.callPackage ./rudolfs { };
   stinkpot = inputs.stinkpot.packages.${system}.stinkpot;
   stripe-cli = pkgs.callPackage ./stripe-cli { };
   tangled-cli = pkgs.callPackage ./tangled-cli { };

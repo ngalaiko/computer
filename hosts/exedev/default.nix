@@ -9,6 +9,7 @@
     ../../modules/nixos/exedev
     inputs.home-manager.nixosModules.home-manager
     ./users
+    ./rudolfs.nix
   ];
 
   system.stateVersion = "26.05";
