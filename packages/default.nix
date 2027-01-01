@@ -18,6 +18,7 @@ in
   piquota = pkgs.callPackage ./piquota { };
   stinkpot = inputs.stinkpot.packages.${system}.stinkpot;
   stripe-cli = pkgs.callPackage ./stripe-cli { };
+  tangled-cli = pkgs.callPackage ./tangled-cli { };
   vault-sync = pkgs.callPackage ./vault-sync { };
   wherenow = pkgs.callPackage ./wherenow { };
 }

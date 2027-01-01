@@ -1,8 +1,4 @@
-{
-  inputs,
-  pkgs,
-  ...
-}:
+{ pkgs, ... }:
 let
   home = "/var/lib/robot";
   # These are tool requirements, not private account or data-path configuration.
@@ -54,7 +50,7 @@ in
       sops
       age
       gh
-      inputs.tangled.packages.${pkgs.stdenv.hostPlatform.system}.cli
+      tangled-cli
       curl
       jq
       ripgrep

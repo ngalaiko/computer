@@ -37,10 +37,6 @@
       url = "git+https://tangled.org/oppi.li/stinkpot";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    tangled = {
-      url = "git+https://tangled.org/tangled.org/core?ref=refs/tags/cli-v0.1.0&shallow=1";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     rex-navigator-nvim = {
       url = "github:baggiponte/rex-navigator.nvim/f119e181a27030efda5a167e46fb58de4201ccbe";
       flake = false;
