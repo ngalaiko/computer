@@ -66,7 +66,13 @@ in
   systemd.services.caddy.after = [ "backup-restore.service" ];
   services.caddy.extraConfig = ''
     http://${host}:${toString publicPort} {
-      basic_auth {
+      @website path /api/ngalaiko/galaiko.rocks/*
+      @other not path /api/ngalaiko/galaiko.rocks/*
+      basic_auth @website {
+        import /etc/rudolfs/*.users
+        import /etc/rudolfs/*.website
+      }
+      basic_auth @other {
         import /etc/rudolfs/*.users
       }
       header Cache-Control "no-store"
