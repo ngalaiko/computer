@@ -47,6 +47,7 @@ in
       agent-browser
       himalaya
       calendula
+      cardamum
       sops
       age
       gh

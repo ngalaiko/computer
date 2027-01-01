@@ -3,7 +3,7 @@ let
   inherit (pkgs.stdenv.hostPlatform) system;
 in
 {
-  calendula = pkgs.callPackage ./calendula { };
+  inherit (pkgs.callPackage ./pimalaya.nix { }) calendula cardamum;
   dash0-cli = pkgs.callPackage ./dash0-cli { };
   inherit (inputs.encore.packages.${system})
     encore
