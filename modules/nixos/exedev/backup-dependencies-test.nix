@@ -6,8 +6,9 @@ let
   dependencies = {
     "tailscaled.service" = restore;
     "home-manager-nikita.service" = restore;
+    "home-manager-robot.service" = restore;
     "amp-runner.service" = [
-      restore
+      "home-manager-robot.service"
       "var-lib-robot-src-finance.mount"
     ];
     "finance-permissions.service" = restore;

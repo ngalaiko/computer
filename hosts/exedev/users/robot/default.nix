@@ -32,7 +32,12 @@ let
   '';
 in
 {
-  # Supply the account and tools; the agent owns its backed-up home contents.
+  home-manager.users.robot.imports = [ ./home ];
+  systemd.services.home-manager-robot = {
+    requires = [ "backup-restore.service" ];
+    after = [ "backup-restore.service" ];
+  };
+
   users.users.robot = {
     uid = 2002;
     group = "robot";
@@ -78,9 +83,8 @@ in
 
   systemd.services.amp-runner = {
     wantedBy = [ "multi-user.target" ];
-    # Restore the user-owned configuration before starting the runner.
-    requires = [ "backup-restore.service" ];
-    after = [ "backup-restore.service" ];
+    requires = [ "home-manager-robot.service" ];
+    after = [ "home-manager-robot.service" ];
     # Account tools plus the system shell, Nix, SSH, and privileged wrappers.
     path = [
       "/run/wrappers"
@@ -89,6 +93,7 @@ in
     ];
     environment = toolEnvironment // {
       HOME = home;
+      TZ = "Europe/Stockholm";
       SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
       NIX_SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
       NODE_EXTRA_CA_CERTS = "/etc/ssl/certs/ca-certificates.crt";

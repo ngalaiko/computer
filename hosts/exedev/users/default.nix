@@ -3,7 +3,7 @@
   imports = [
     ../../../users
     ./nikita
-    ./robot.nix
+    ./robot
     ./dasha.nix
   ];
 }

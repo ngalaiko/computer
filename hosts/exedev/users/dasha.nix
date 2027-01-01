@@ -35,6 +35,7 @@ in
       removeAttrs runner.environment [
         "PATH"
         "LEDGER_FILE"
+        "TZ"
       ]
       // {
         HOME = home;
